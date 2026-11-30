@@ -31,6 +31,8 @@ type EmployeeSummary = {
   location: EmployeeLocation | null;
   /** Today's check-in went through without a face check (face service unreachable). */
   faceSkipped?: boolean;
+  /** How many times today the employee checked out and then checked in again (each gap is a recorded break). */
+  resumedCount?: number;
   /** Today's check-in was saved offline on the phone and sent later; `offlineOutsideArea` flags a saved location outside the allowed radius. */
   recordedOffline?: boolean;
   offlineOutsideArea?: boolean;
@@ -380,6 +382,11 @@ function CurrentStatusPanel({ employees }: { employees: EmployeeSummary[] }) {
                   <td className={`${TABLE.td} tabular-nums text-slate-700`}>
                     <div className="flex flex-col items-start gap-1">
                       {formatTime(emp.checkInAt)}
+                      {(emp.resumedCount ?? 0) > 0 && (
+                        <span title="Checked out earlier today and checked in again. Each gap is recorded as a break.">
+                          <Pill tone="indigo">Resumed{(emp.resumedCount ?? 0) > 1 ? ` ×${emp.resumedCount}` : ""}</Pill>
+                        </span>
+                      )}
                       {emp.recordedOffline && (
                         <span title="Saved on the phone while it had no signal and sent later">
                           <Pill tone="indigo">Recorded offline</Pill>

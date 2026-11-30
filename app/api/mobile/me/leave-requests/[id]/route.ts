@@ -31,7 +31,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   }
 
   // The status in the filter means a decision made at the same moment wins.
-  const res = await prisma.timeOffRequest.updateMany({ where: { id, status: request.status }, data: { status: "CANCELLED" } });
+  const res = await prisma.timeOffRequest.updateMany({ where: { id, status: request.status }, data: { status: "CANCELLED", cancelledAt: new Date() } });
   if (res.count === 0) {
     return NextResponse.json({ error: "This request just changed, so it can't be cancelled. Reload and check it." }, { status: 409 });
   }

@@ -73,7 +73,15 @@ export default async function AdminDashboard() {
     orderBy: { pausedAt: "asc" },
   });
 
-  const [employeesRaw, latestPings, leaveTodayRaw, openPausesRaw] = await Promise.all([employeesQ, latestQ, leaveQ, pausesQ]);
+  // Breaks taken between a check-out and the next check-in today ("Check in again"), for the Resumed tag.
+  const resumedQ = prisma.attendancePause.findMany({
+    where: { isBreak: true, attendance: { timestamp: { gte: startOfISTDay() }, user: { organizationId, active: true } } },
+    select: { attendance: { select: { userId: true } } },
+  });
+
+  const [employeesRaw, latestPings, leaveTodayRaw, openPausesRaw, resumedRaw] = await Promise.all([employeesQ, latestQ, leaveQ, pausesQ, resumedQ]);
+  const resumedByUser = new Map<string, number>();
+  for (const p of resumedRaw) resumedByUser.set(p.attendance.userId, (resumedByUser.get(p.attendance.userId) ?? 0) + 1);
   const locationByUser = new Map(
     latestPings.map((p) => [
       p.userId,
@@ -118,6 +126,7 @@ export default async function AdminDashboard() {
       lateMinutes: checkIn?.lateMinutes ?? null,
       leaveType: checkIn?.leaveType ?? "NONE",
       faceSkipped: checkIn?.faceVerifyStatus === "UNAVAILABLE",
+      resumedCount: resumedByUser.get(e.id) ?? 0,
       recordedOffline: checkIn?.recordedOffline ?? false,
       offlineOutsideArea: checkIn?.offlineOutsideArea ?? false,
       location: locationByUser.get(e.id) ?? null,

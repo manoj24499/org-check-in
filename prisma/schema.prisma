@@ -1288,6 +1288,10 @@ model TimeOffRequest {
   // from the Leave page like any other submitted request.
   markedByAdmin Boolean @default(false)
 
+  // When the employee withdrew it (set only for status CANCELLED). A cancelled request that had been reviewed first
+  // (reviewedAt is set) was an approved leave the employee gave back: the admin is alerted about those.
+  cancelledAt DateTime?
+
   @@index([userId])
   @@index([status])
   @@index([userId, startDate, endDate])

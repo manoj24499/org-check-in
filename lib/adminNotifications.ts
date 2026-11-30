@@ -18,6 +18,7 @@ export type NotificationKind =
   | "PHONE_STILL"
   | "NEW_PHONE"
   | "PIN_FAILURES"
+  | "LEAVE_CANCELLED"
   | "MEETING"
   | "SUPPORT"
   | "FACE_SERVICE"
@@ -37,7 +38,7 @@ export interface AdminNotification {
   permission?: { id: string; startTime: string; endTime: string };
 }
 
-const KEY_PATTERN = /^(tracking|face|facesvc|outside|still|phone|pin|meeting|support):[A-Za-z0-9:_.\-]{1,100}$/;
+const KEY_PATTERN = /^(tracking|face|facesvc|outside|still|phone|pin|leavecancel|meeting|support):[A-Za-z0-9:_.\-]{1,100}$/;
 /** Only these keys can be dismissed through the API. */
 export function isDismissibleKey(key: string): boolean {
   return KEY_PATTERN.test(key);
@@ -68,6 +69,11 @@ export function newPhoneKey(userId: string, attemptedAt: Date): string {
 /** One employee's run of wrong PINs. A new hour of guessing gets a new key and alerts again. */
 export function pinFailuresKey(userId: string, latest: Date): string {
   return `pin:${userId}:${latest.toISOString().slice(0, 13)}`;
+}
+
+/** One approved leave an employee gave back. */
+export function leaveCancelKey(requestId: string): string {
+  return `leavecancel:${requestId}`;
 }
 
 /** One check-in that went through without a face check. */
@@ -108,7 +114,7 @@ export async function getAdminNotifications(
   const outsideMs = settings.outsideAlertMinutes * 60_000;
 
   const pinSince = new Date(now.getTime() - PIN_ALERT_WINDOW_MS);
-  const [dismissed, permissions, silent, missed, faceStatus, unavailableToday, outside, still, newPhones, meetings, supportTickets, webPinFails] = await Promise.all([
+  const [dismissed, permissions, silent, missed, faceStatus, unavailableToday, outside, still, newPhones, meetings, supportTickets, webPinFails, cancelledLeaves] = await Promise.all([
     options.includeDismissed ? Promise.resolve(new Set<string>()) : getDismissedKeys(organizationId),
     prisma.timedPermission.findMany({
       where: { approvalStatus: "PENDING", attendance: { user: { organizationId } } },
@@ -168,6 +174,19 @@ export async function getAdminNotifications(
       where: { organizationId, createdAt: { gte: pinSince } },
       select: { userId: true, source: true, outcome: true, ipAddress: true, createdAt: true },
       take: 2000,
+    }),
+    // Approved leave the employee withdrew in the last week (cancelled after a review, so it had been approved).
+    prisma.timeOffRequest.findMany({
+      where: {
+        status: "CANCELLED",
+        reviewedAt: { not: null },
+        markedByAdmin: false,
+        cancelledAt: { gte: new Date(now.getTime() - 7 * 24 * 3600 * 1000) },
+        user: { organizationId, active: true },
+      },
+      orderBy: { cancelledAt: "desc" },
+      take: 100,
+      select: { id: true, type: true, startDate: true, endDate: true, days: true, cancelledAt: true, user: { select: { id: true, name: true, employeeCode: true } } },
     }),
   ]);
 
@@ -280,6 +299,23 @@ export async function getAdminNotifications(
     });
   }
 
+  const dayMonth = new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", day: "numeric", month: "short" });
+  const leaveLabel: Record<string, string> = { CASUAL: "casual", SICK: "sick", EARNED: "earned" };
+  for (const r of cancelledLeaves) {
+    const key = leaveCancelKey(r.id);
+    if (dismissed.has(key) || !r.cancelledAt) continue;
+    const range = r.days > 1 ? `${dayMonth.format(r.startDate)} – ${dayMonth.format(r.endDate)}` : dayMonth.format(r.startDate);
+    out.push({
+      key,
+      kind: "LEAVE_CANCELLED",
+      title: "Approved leave cancelled",
+      message: `${r.user.name} cancelled their approved ${leaveLabel[r.type] ?? String(r.type).toLowerCase()} leave (${range}, ${r.days} ${r.days === 1 ? "day" : "days"}). The days are back in their balance, and they are expected to work.`,
+      occurredAt: r.cancelledAt.toISOString(),
+      employee: r.user,
+      dismissible: true,
+    });
+  }
+
   // Repeated wrong PINs: one alert per employee once they pass the threshold, across web, phone and kiosk.
   const pinByUser = new Map<string, { web: number; phone: number; kiosk: number; ips: Set<string>; locked: boolean; latest: Date }>();
   const bump = (userId: string, kind: "web" | "phone" | "kiosk", ip: string | null, at: Date, locked: boolean) => {
@@ -353,6 +389,6 @@ export async function getAdminNotifications(
     });
   }
 
-  const rank: Record<NotificationKind, number> = { PERMISSION_REQUEST: 0, PIN_FAILURES: 0.5, SUPPORT: 1, OUTSIDE_AREA: 2, TRACKING_STOPPED: 3, NEW_PHONE: 4, PHONE_STILL: 5, MEETING: 6, FACE_SERVICE: 7, FACE_MISSED: 8 };
+  const rank: Record<NotificationKind, number> = { PERMISSION_REQUEST: 0, PIN_FAILURES: 0.5, LEAVE_CANCELLED: 0.7, SUPPORT: 1, OUTSIDE_AREA: 2, TRACKING_STOPPED: 3, NEW_PHONE: 4, PHONE_STILL: 5, MEETING: 6, FACE_SERVICE: 7, FACE_MISSED: 8 };
   return out.sort((a, b) => rank[a.kind] - rank[b.kind] || b.occurredAt.localeCompare(a.occurredAt));
 }
