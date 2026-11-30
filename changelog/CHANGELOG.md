@@ -124,3 +124,24 @@ wrapped in `safe(...)`), and every wrong PIN logs `[pinFailures] could not recor
   every 30 s. The switch is made by the existing server logic (`evaluateWorkSegment`, 3 pings in a row).
 - Checked: `tsc` and `eslint` pass. Not yet tried in a browser with a real field employee.
 - Docs: `DOCUMENTATION.md` § 10.9 (new "Field workers: automatic Office / Field"), § 15 (`EmployeeCheckIn.tsx` row).
+
+## 2026-11-30
+
+**Bug report:** field worker EMP035 checked in at the office but My Page showed "FIELD".
+
+**What the data showed (read-only DB check):** the server switch worked — the session went FIELD → OFFICE (auto, 06:10
+IST), then "Check in again" reopened it as FIELD, then back to OFFICE (auto) ~40 min later. Two real problems:
+1. The header chip showed the profile work mode ("FIELD"), which never changes.
+2. A resume (and a check-in where Field was selected) always started as FIELD even inside the office, then waited for
+   3 pings in a row; pings came 5–9 min apart, so ~40 min.
+
+**Fixes (not committed yet):**
+- `app/my-page/page.tsx` — header chip shows the live segment (Office / Field) for a checked-in FIELD employee.
+- `components/EmployeeCheckIn.tsx` — `router.refresh()` when the polled segment changes, so the header updates.
+- `app/api/kiosk/scan/route.ts` — `fieldStartsAtOffice`: a FIELD check-in / resume inside the office radius starts
+  its segment as OFFICE. `checkInMode` unchanged.
+- Checked: eslint passes; no new `tsc` errors in these files. Not tried in a browser yet.
+- Noticed: `tsc` reports many errors from a **stale Prisma client** (`meeting`, `home2Latitude`, `boundDeviceId`,
+  `pinFailure` … missing) — newer schema than the generated client. Run `npx prisma generate` (stop the dev server
+  first on Windows).
+- Docs: `DOCUMENTATION.md` § 10.9.

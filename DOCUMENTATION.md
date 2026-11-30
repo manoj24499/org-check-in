@@ -423,6 +423,15 @@ but **only for the employee's own code** (another code → 400). Attempts are lo
   (`GET /api/kiosk/status`), refreshed every 30 s. The switch itself is done by the server from the tab's tracking
   pings: `evaluateWorkSegment` in `/api/kiosk/location` needs **3 readings in a row** inside / outside the office,
   so the badge changes ~1–3 min after arriving / leaving (ping interval + 30 s refresh).
+- **Header label (added 30 Nov 2026, `app/my-page/page.tsx`):** the chip under the greeting ("… · EMP035 · FIELD")
+  used to show the *profile* work mode, so a field worker at the office always saw "FIELD". For a checked-in FIELD
+  employee it now shows the open work segment: **Office** or **Field**. The card calls `router.refresh()` when the
+  segment changes, so the header follows within ~30 s.
+- **Starts as Office when checked in at the office (added 30 Nov 2026, `/api/kiosk/scan`):** a FIELD check-in or
+  "Check in again" whose reading is inside the office radius (strict) opens its first segment as **OFFICE**
+  (`fieldStartsAtOffice`), instead of FIELD followed by a wait for 3 pings. `checkInMode` stays FIELD (no check-in
+  geofence). Before this, a resume always reopened the day's original mode — EMP035 on 30 Nov stayed "Field" ~40 min
+  at the office after "Check in again" because pings came 5–9 min apart.
 - **If it doesn't switch:** tracking must be on (tab open, screen awake, location allowed); an office location must be
   set for the org (`/admin/office-location`); with no office set nothing is auto-picked and the toggle works as
   before. A laptop's rough Wi-Fi location can land outside a small radius → Field is picked; checking in as Field
