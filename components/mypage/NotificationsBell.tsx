@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { Bell, Check, ChevronDown, Clock, Trash2, X } from "lucide-react";
+import { getServerTrackingHealth, getTrackingHealth, restartTrackingNow, subscribeTrackingHealth } from "@/lib/locationTracker";
+import { TRACKING_STOP_TEXT, trackingStop } from "@/lib/trackingHealth";
 import { TONE_STYLE, type Tone } from "./MyPageCards";
 import {
   dismissNotifications,
@@ -27,7 +29,7 @@ export type NotifItem = {
   details: { k: string; v: string; tone?: NotifTone }[];
   cta: string;
   /** Which My Page tab the call-to-action opens. */
-  target: "requests" | "activity";
+  target: "requests" | "activity" | "tracking";
   sortAt: number;
 };
 
@@ -44,9 +46,48 @@ const FILTERS = [
  * app shows (leave, permission and overtime decisions, and late arrivals), so nothing on the page moves. Read and cleared
  * marks are kept in this browser, per employee.
  */
-export default function NotificationsBell({ items, userId }: { items: NotifItem[]; userId: string }) {
+export default function NotificationsBell({ items: serverItems, userId }: { items: NotifItem[]; userId: string }) {
   const { marks, loaded } = useSyncExternalStore(subscribeNotificationMarks, getNotificationMarks, getServerNotificationMarks);
   useEffect(() => initNotificationMarks(userId), [userId]);
+
+  // "Tracking stopped" comes from this browser's own location tracking (not from the server): it is added to the list while
+  // tracking is stopped and goes away once it is working again. A later stop is a new, unread notification.
+  const trackingHealth = useSyncExternalStore(subscribeTrackingHealth, getTrackingHealth, getServerTrackingHealth);
+  const [clock, setClock] = useState(0);
+  useEffect(() => {
+    if (!trackingHealth.active) return;
+    const tick = () => setClock(Date.now());
+    const first = setTimeout(tick, 0);
+    const id = setInterval(tick, 20_000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(id);
+    };
+  }, [trackingHealth.active]);
+  const stop = clock ? trackingStop(trackingHealth, clock) : null;
+  const items: NotifItem[] = stop
+    ? [
+        ...serverItems,
+        {
+          id: `tracking:${stop.since}`,
+          group: "Today",
+          kind: "alerts",
+          tone: "warn",
+          icon: "clock",
+          title: "Tracking stopped",
+          time: new Date(stop.since).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true }),
+          summary: TRACKING_STOP_TEXT[stop.kind],
+          details: [
+            { k: "Since", v: new Date(stop.since).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true }), tone: "warn" },
+            { k: "Effect", v: "Your location is not being recorded" },
+          ],
+          cta: "Restart tracking",
+          target: "tracking",
+          sortAt: stop.since + 1e13,
+        },
+      ]
+    : serverItems;
+
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]["key"]>("all");
@@ -89,6 +130,10 @@ export default function NotificationsBell({ items, userId }: { items: NotifItem[
 
   function go(n: NotifItem) {
     close();
+    if (n.target === "tracking") {
+      restartTrackingNow();
+      return;
+    }
     // The workspace tabs live in their own component: ask them to switch, then scroll there.
     window.dispatchEvent(new CustomEvent("mp-tab", { detail: n.target === "requests" ? 2 : 1 }));
     setTimeout(() => document.getElementById("workspace")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
@@ -138,7 +183,7 @@ export default function NotificationsBell({ items, userId }: { items: NotifItem[
                 ))}
               </div>
 
-              <div style={{ maxHeight: "min(380px, 58vh)", overflowY: "auto", padding: "0 10px 4px" }}>
+              <div className="mp-scroll" style={{ maxHeight: "min(380px, 58vh)", overflowY: "auto", padding: "0 6px 4px 10px" }}>
                 {groups.length === 0 && (
                   <p className="sub" style={{ margin: "16px 10px 20px", textAlign: "center" }}>
                     You&apos;re all caught up. Leave and overtime decisions and late arrivals will show up here.

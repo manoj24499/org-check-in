@@ -23,6 +23,28 @@ let currentAttendanceId: string | null = null;
 let currentTrackingToken: string | null = null;
 let lastPingAttemptAt = 0;
 
+// What My Page shows the employee ("Tracking stopped"): whether the loop is running, when a location last reached the
+// server, and why it is failing right now, if it is. Kept here, next to the loop, and read through a tiny store.
+export type TrackingProblem = "permission" | "location" | "network";
+export type TrackingHealth = { active: boolean; lastOkAt: number | null; problem: TrackingProblem | null; since: number | null };
+const IDLE_HEALTH: TrackingHealth = { active: false, lastOkAt: null, problem: null, since: null };
+let health: TrackingHealth = IDLE_HEALTH;
+const healthListeners = new Set<() => void>();
+function setHealth(next: TrackingHealth) {
+  health = next;
+  healthListeners.forEach((l) => l());
+}
+const noteOk = () => setHealth({ ...health, lastOkAt: Date.now(), problem: null, since: null });
+const noteProblem = (problem: TrackingProblem) => setHealth({ ...health, problem, since: health.problem ? health.since : Date.now() });
+export const subscribeTrackingHealth = (cb: () => void) => {
+  healthListeners.add(cb);
+  return () => {
+    healthListeners.delete(cb);
+  };
+};
+export const getTrackingHealth = () => health;
+export const getServerTrackingHealth = () => IDLE_HEALTH;
+
 function getPosition(highAccuracy: boolean): Promise<GeolocationPosition> {
   return new Promise((resolve, reject) => {
     if (!navigator.geolocation) {
@@ -50,8 +72,15 @@ async function getCurrentPositionWithFallback(): Promise<GeolocationPosition> {
 
 async function sendPing(attendanceId: string) {
   lastPingAttemptAt = Date.now();
+  let position: GeolocationPosition;
   try {
-    const position = await getCurrentPositionWithFallback();
+    position = await getCurrentPositionWithFallback();
+  } catch (err) {
+    // The browser could not give a location: permission turned off (code 1), or no fix at all.
+    noteProblem(typeof err === "object" && err !== null && "code" in err && (err as GeolocationPositionError).code === 1 ? "permission" : "location");
+    return;
+  }
+  try {
     const res = await fetch("/api/kiosk/location", {
       method: "POST",
       headers: {
@@ -73,10 +102,15 @@ async function sendPing(attendanceId: string) {
     // rest of the day, so it just tries again at the next tick.
     if (data.tracking === false) {
       stopTracking();
+    } else if (res.ok) {
+      noteOk();
+    } else {
+      noteProblem("network");
     }
   } catch {
     // A single failed ping (GPS momentarily unavailable, offline, etc.)
     // shouldn't end the session — it simply retries on the next tick.
+    noteProblem("network");
   }
 }
 
@@ -92,6 +126,7 @@ export function startTracking(attendanceId: string, trackingToken?: string | nul
   currentTrackingToken = trackingToken ?? null;
   localStorage.setItem(STORAGE_KEY, attendanceId);
   if (trackingToken) localStorage.setItem(TOKEN_STORAGE_KEY, trackingToken);
+  setHealth({ active: true, lastOkAt: null, problem: null, since: null });
   sendPing(attendanceId);
   scheduleInterval(attendanceId);
 }
@@ -106,6 +141,15 @@ export function stopTracking() {
   currentTrackingToken = null;
   localStorage.removeItem(STORAGE_KEY);
   localStorage.removeItem(TOKEN_STORAGE_KEY);
+  setHealth(IDLE_HEALTH);
+}
+
+/** The employee pressed "Restart tracking": send a location right now and realign the schedule. */
+export function restartTrackingNow() {
+  if (!currentAttendanceId) return;
+  const attendanceId = currentAttendanceId;
+  sendPing(attendanceId);
+  scheduleInterval(attendanceId);
 }
 
 export function isTrackingActive(): boolean {
@@ -119,6 +163,7 @@ export function resumeTrackingIfActive() {
   if (!attendanceId) return;
   currentAttendanceId = attendanceId;
   currentTrackingToken = localStorage.getItem(TOKEN_STORAGE_KEY);
+  setHealth({ active: true, lastOkAt: null, problem: null, since: null });
   sendPing(attendanceId);
   scheduleInterval(attendanceId);
 }

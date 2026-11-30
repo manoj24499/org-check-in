@@ -1,11 +1,21 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { Building2, Home, Info, Loader2, LogIn, LogOut, MapPin, RefreshCw, ShieldCheck } from "lucide-react";
 import CameraCapture, { type CameraCaptureHandle } from "./CameraCapture";
-import { isTrackingActive, resumeTrackingIfActive, startTracking, stopTracking } from "@/lib/locationTracker";
+import {
+  getServerTrackingHealth,
+  getTrackingHealth,
+  isTrackingActive,
+  restartTrackingNow,
+  resumeTrackingIfActive,
+  startTracking,
+  stopTracking,
+  subscribeTrackingHealth,
+} from "@/lib/locationTracker";
+import { TRACKING_STOP_TEXT, trackingStop } from "@/lib/trackingHealth";
 import { haversineDistanceMeters } from "@/lib/geofence";
 
 // Leaflet needs the browser, so the map loads on the client only.
@@ -101,6 +111,7 @@ export default function EmployeeCheckIn({ employeeCode, firstName, requests, foo
   const [distance, setDistance] = useState<{ meters: number; within: boolean } | null>(null);
   // The card flips from the live map to the camera when a photo is needed.
   const [flipped, setFlipped] = useState(false);
+  const trackingHealth = useSyncExternalStore(subscribeTrackingHealth, getTrackingHealth, getServerTrackingHealth);
   // The photo the person took with the shutter button (a data URL); sent when they confirm.
   const [shot, setShot] = useState<string | null>(null);
   // Field workers, before check-in: Office / Field is picked from where they are, until they tap the toggle.
@@ -440,6 +451,22 @@ export default function EmployeeCheckIn({ employeeCode, firstName, requests, foo
             <ShieldCheck size={14} /> Face and location verified
           </span>
         </div>
+
+        {isWorking && now !== null && (() => {
+          const stop = trackingStop(trackingHealth, now);
+          if (!stop) return null;
+          return (
+            <div role="alert" style={{ display: "flex", alignItems: "flex-start", gap: 10, padding: "10px 14px", borderRadius: 8, fontSize: 14, background: "var(--mp-warning-muted)", color: "#7a5a07" }}>
+              <MapPin size={18} style={{ flexShrink: 0, marginTop: 2 }} />
+              <span style={{ flex: 1 }}>
+                <strong>Tracking stopped.</strong> {TRACKING_STOP_TEXT[stop.kind]}
+              </span>
+              <button type="button" onClick={() => restartTrackingNow()} style={{ display: "inline-flex", alignItems: "center", gap: 6, border: "1px solid currentColor", borderRadius: 8, padding: "2px 10px", background: "transparent", color: "inherit", cursor: "pointer", fontSize: 13, fontWeight: 600 }}>
+                <RefreshCw size={13} /> Restart
+              </button>
+            </div>
+          );
+        })()}
 
         {notice && (
           <div

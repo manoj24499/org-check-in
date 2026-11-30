@@ -7,6 +7,8 @@ export interface RecentActivityRecord {
   method: string;
   timestamp: string;
   hasPhoto: boolean;
+  /** Breaks recorded inside this day's session; a "break" one is the gap before a later "Check in again". */
+  pauses?: { pausedAt?: string; resumedAt?: string | null; reason?: string }[];
 }
 
 // A quick-glance widget, not the full history browser (that's the Calendar
@@ -64,8 +66,19 @@ export function RecentActivityList({ records }: { records: RecentActivityRecord[
             </span>
           )}
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-foreground">
+            <p className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-foreground">
               {r.type === "CHECK_IN" ? "Check in" : "Check out"}
+              {r.type === "CHECK_IN" && (r.pauses ?? []).filter((p) => p.reason === "break").length > 0 && (
+                <span
+                  className="inline-flex items-center rounded-full border border-violet-200 bg-violet-50 px-2 py-0.5 text-[11px] font-medium text-violet-700"
+                  title="Checked out earlier and checked in again on the same day. Each gap is recorded as a break."
+                >
+                  Resumed
+                  {(r.pauses ?? []).filter((p) => p.reason === "break").length > 1
+                    ? ` ×${(r.pauses ?? []).filter((p) => p.reason === "break").length}`
+                    : ""}
+                </span>
+              )}
             </p>
             <p className="text-xs text-muted mt-0.5">
               {new Date(r.timestamp).toLocaleDateString("en-US", {
