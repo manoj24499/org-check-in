@@ -102,6 +102,10 @@ async function sendPing(attendanceId: string) {
     // rest of the day, so it just tries again at the next tick.
     if (data.tracking === false) {
       stopTracking();
+      // Lets My Page refresh and explain (e.g. "you were checked out for leaving the office area").
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("tracking-ended", { detail: { reason: typeof data.reason === "string" ? data.reason : null } }));
+      }
     } else if (res.ok) {
       noteOk();
     } else {

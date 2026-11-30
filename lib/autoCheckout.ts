@@ -14,6 +14,44 @@ export const AUTO_CHECKOUT_GRACE_MS = 5 * 60 * 1000;
 
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 
+/**
+ * An OFFICE employee left the office area with no permission for it (3 confirmed readings outside): check them out, at
+ * the time of the first of those readings, so the time away is not counted as work. They can check in again once they
+ * are back, which records the gap as a break (see the "Check in again" flow in /api/kiosk/scan). Returns false when
+ * the day's check-out slot was already taken. Never throws.
+ */
+export async function checkOutForLeavingOffice(c: { id: string; userId: string; timestamp: Date }, at: Date): Promise<boolean> {
+  try {
+    await prisma.$transaction([
+      prisma.attendance.create({
+        data: { userId: c.userId, type: "CHECK_OUT", method: "AUTO", timestamp: at, dayKey: istDateKey(c.timestamp) },
+      }),
+      prisma.attendancePause.updateMany({ where: { attendanceId: c.id, resumedAt: null }, data: { resumedAt: at } }),
+      prisma.attendance.update({ where: { id: c.id }, data: { pauseWarningAt: null } }),
+      prisma.workSegment.updateMany({ where: { attendanceId: c.id, endedAt: null }, data: { endedAt: at } }),
+      prisma.overtimeRequest.updateMany({ where: { attendanceId: c.id, submittedAt: null }, data: { submittedAt: at } }),
+    ]);
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") return false;
+    console.error("[checkOutForLeavingOffice] failed:", err instanceof Error ? err.message : err);
+    return false;
+  }
+  void logAttendanceEvent({
+    userId: c.userId,
+    attendanceId: c.id,
+    kind: "AUTO_CHECKOUT",
+    actor: "SYSTEM",
+    summary: `Checked out automatically at ${formatIstTime(at)}: the employee left the office area with no permission (3 location readings in a row outside it). The check-out is recorded at the first of those readings. They can check in again when they are back.`,
+    detail: { trigger: "LEFT_AREA", recordedAt: at.toISOString(), checkInAt: c.timestamp.toISOString() },
+  });
+  await sendPushNotification(
+    c.userId,
+    "You were checked out",
+    "You left the office area without a permission, so you were checked out. Check in again when you are back at the office.",
+  );
+  return true;
+}
+
 export type AutoCheckoutDecision = "wait" | "warn" | "checkout";
 
 /**
