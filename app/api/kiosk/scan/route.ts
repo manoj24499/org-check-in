@@ -734,6 +734,25 @@ async function handlePost(req: NextRequest, ctx: AttemptContext) {
           : "WFH"
         : user.workMode;
 
+  // FIELD employee checking in (or checking in again) while actually inside the office: the day's segment
+  // timeline starts as OFFICE straight away instead of FIELD, so it doesn't wait for 3 location pings to switch
+  // (evaluateWorkSegment in /api/kiosk/location). Their check-in mode (and so the check-in geofence) is unchanged.
+  let fieldStartsAtOffice = false;
+  if (
+    isEntry &&
+    user.workMode === "FIELD" &&
+    effectiveWorkMode !== "OFFICE" &&
+    user.organizationId &&
+    parsed.data.latitude !== undefined &&
+    parsed.data.longitude !== undefined
+  ) {
+    const officeTarget = await resolveOfficeLocationTarget(user.organizationId).catch(() => null);
+    if (officeTarget) {
+      const meters = haversineDistanceMeters(parsed.data.latitude, parsed.data.longitude, officeTarget.latitude, officeTarget.longitude);
+      fieldStartsAtOffice = meters <= officeTarget.radiusMeters;
+    }
+  }
+
   // Set for an offline upload whose saved location was outside the allowed radius: accepted anyway,
   // flagged for the admin to review (the employee already left the signal-free spot long ago).
   let offlineOutsideArea = false;
@@ -896,7 +915,7 @@ async function handlePost(req: NextRequest, ctx: AttemptContext) {
           await tx.workSegment.create({
             data: {
               attendanceId: resumeSession!.id,
-              mode: user.workMode === "HYBRID" ? (hybridPlace ?? "OFFICE") : effectiveWorkMode === "OFFICE" ? "OFFICE" : "FIELD",
+              mode: user.workMode === "HYBRID" ? (hybridPlace ?? "OFFICE") : effectiveWorkMode === "OFFICE" || fieldStartsAtOffice ? "OFFICE" : "FIELD",
               startedAt: resumeAt,
               startMethod: "CHECKIN",
             },
@@ -1070,7 +1089,7 @@ async function handlePost(req: NextRequest, ctx: AttemptContext) {
         await tx.workSegment.create({
           data: {
             attendanceId: created.id,
-            mode: effectiveWorkMode === "OFFICE" ? "OFFICE" : "FIELD",
+            mode: effectiveWorkMode === "OFFICE" || fieldStartsAtOffice ? "OFFICE" : "FIELD",
             startedAt: created.timestamp,
             startMethod: "CHECKIN",
           },

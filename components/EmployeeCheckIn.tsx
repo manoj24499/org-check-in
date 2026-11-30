@@ -179,6 +179,13 @@ export default function EmployeeCheckIn({ employeeCode, firstName, requests, foo
     return () => clearTimeout(t);
   }, [autoPick, autoPlace, atOffice]);
 
+  // When the server switches Office / Field, refresh the page so its header label follows too.
+  const lastFieldNow = useRef(fieldNow);
+  useEffect(() => {
+    if (lastFieldNow.current && fieldNow && lastFieldNow.current !== fieldNow) router.refresh();
+    lastFieldNow.current = fieldNow;
+  }, [fieldNow, router]);
+
   // Field worker, checked in: refresh the status every 30 s so the Office / Field label follows the server's switch.
   useEffect(() => {
     if (workMode !== "FIELD" || !isWorking) return;

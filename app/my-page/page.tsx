@@ -171,6 +171,18 @@ export default async function MyPage() {
     if (open.timestamp >= weekAgo) weeklyMs += ms;
   }
 
+  // Header label: the profile's work mode, except a FIELD employee who is checked in shows where the server has them
+  // right now (the open work segment, switched automatically when they reach or leave the office).
+  const liveSegment = me?.workMode === "FIELD" && open ? open.workSegments.find((s) => !s.endedAt) : undefined;
+  const modeLabel =
+    liveSegment?.mode === "OFFICE"
+      ? "Office"
+      : liveSegment?.mode === "FIELD"
+        ? "Field"
+        : me?.workMode
+          ? (WORK_MODE_LABEL[me.workMode] ?? me.workMode)
+          : "";
+
   // ---- this week (Mon..Sun, IST) ----
   const dowToday = (keyToDate(todayKey).getUTCDay() + 6) % 7;
   const mondayKey = addDays(todayKey, -dowToday);
@@ -422,7 +434,7 @@ export default async function MyPage() {
           </div>
           <div style={{ minWidth: 0 }}>
             <span className="chip" style={{ background: "var(--mp-primary-muted)", color: "var(--mp-primary-dark)", letterSpacing: "0.06em", textTransform: "uppercase" }}>
-              {dateLabel} · {session.user.employeeCode}{me?.workMode ? ` · ${WORK_MODE_LABEL[me.workMode] ?? me.workMode}` : ""}
+              {dateLabel} · {session.user.employeeCode}{me?.workMode ? ` · ${modeLabel}` : ""}
             </span>
             <h1 style={{ margin: "12px 0 0", fontSize: "clamp(30px, 4.5vw, 44px)", lineHeight: 1.12, fontWeight: 700, letterSpacing: "-0.035em" }}>
               {greeting}, <span style={{ color: "var(--mp-primary-dark)" }}>{firstName}.</span>
