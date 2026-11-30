@@ -13,6 +13,7 @@ import { istDateKey } from "@/lib/istTime";
 import { requireMobileUser } from "@/lib/mobileAuth";
 import { trackingTokenMatches } from "@/lib/trackingToken";
 import { logAttendanceEvent } from "@/lib/attendanceEvents";
+import { checkOutForLeavingOffice } from "@/lib/autoCheckout";
 import { MAX_STREAK_GAP_MS, GRACE_PERIOD_MS, STREAK_LENGTH, MAX_RELIABLE_ACCURACY_M, computePauseIntervals } from "@/lib/pauseReplay";
 import {
   findOpenSegment,
@@ -36,7 +37,7 @@ async function evaluateRangeStreak(
   sinceTimestamp: Date,
   target: { latitude: number; longitude: number; radiusMeters: number },
   ping: { latitude: number; longitude: number; timestamp: Date },
-): Promise<{ inRange: boolean; confirmed: boolean }> {
+): Promise<{ inRange: boolean; confirmed: boolean; streakStart: Date }> {
   const inRange =
     haversineDistanceMeters(ping.latitude, ping.longitude, target.latitude, target.longitude) <=
     target.radiusMeters;
@@ -67,7 +68,8 @@ async function evaluateRangeStreak(
     streak++;
   }
 
-  return { inRange, confirmed: streak >= STREAK_LENGTH };
+  // streakStart: the oldest reading of the run that agrees with this one (when it began).
+  return { inRange, confirmed: streak >= STREAK_LENGTH, streakStart: readings[streak - 1].timestamp };
 }
 
 /**
@@ -112,12 +114,28 @@ async function evaluatePauseState(
   // HYBRID: their own departure prompt ("Heading home?") already went out for
   // the same departure (see evaluateHybridSegment), so the generic warning
   // push is skipped; the warning/pause itself is unchanged.
-  options: { skipWarningPush?: boolean } = {},
-) {
+  // OFFICE employees: leaving the area with no permission checks them out (instead of warning and pausing).
+  options: { skipWarningPush?: boolean; checkOutWhenLeft?: boolean } = {},
+): Promise<{ checkedOut: boolean }> {
   try {
-    if (!target) return;
+    if (!target) return { checkedOut: false };
 
-    const { inRange, confirmed } = await evaluateRangeStreak(checkIn.userId, checkIn.timestamp, target, ping);
+    const { inRange, confirmed, streakStart } = await evaluateRangeStreak(checkIn.userId, checkIn.timestamp, target, ping);
+
+    if (options.checkOutWhenLeft && !inRange && confirmed) {
+      // A permission they applied for (waiting or approved) that covers right now excuses it: the usual
+      // warning and pause rules apply instead.
+      const excused = await prisma.timedPermission.findFirst({
+        where: {
+          attendanceId: checkIn.id,
+          approvalStatus: { in: ["PENDING", "APPROVED"] },
+          startTime: { lte: ping.timestamp },
+          endTime: { gte: ping.timestamp },
+        },
+        select: { id: true },
+      });
+      if (!excused && (await checkOutForLeavingOffice(checkIn, streakStart))) return { checkedOut: true };
+    }
 
     const openPause = await prisma.attendancePause.findFirst({
       where: { attendanceId: checkIn.id, resumedAt: null, timedPermissionId: null },
@@ -131,7 +149,7 @@ async function evaluatePauseState(
           data: { resumedAt: ping.timestamp },
         });
       }
-      return;
+      return { checkedOut: false };
     }
 
     if (inRange) {
@@ -140,7 +158,7 @@ async function evaluatePauseState(
       if (checkIn.pauseWarningAt) {
         await prisma.attendance.update({ where: { id: checkIn.id }, data: { pauseWarningAt: null } });
       }
-      return;
+      return { checkedOut: false };
     }
 
     // Not paused, out of range.
@@ -154,11 +172,11 @@ async function evaluatePauseState(
           await sendPushNotification(
             checkIn.userId,
             "You've left your work area",
-            "Return within 10 minutes or your working time will be paused.",
+            "Return within 5 minutes or your working time will be paused.",
           );
         }
       }
-      return;
+      return { checkedOut: false };
     }
 
     const graceElapsedMs = ping.timestamp.getTime() - checkIn.pauseWarningAt.getTime();
@@ -188,8 +206,10 @@ async function evaluatePauseState(
         }
       });
     }
+    return { checkedOut: false };
   } catch (error) {
     console.error("[evaluatePauseState] failed:", error);
+    return { checkedOut: false };
   }
 }
 
@@ -426,8 +446,8 @@ async function evaluateHybridSegment(
           checkIn.userId,
           next === "HOME" ? "Heading home?" : "Heading to the office?",
           next === "HOME"
-            ? "Tap Switch to Home in the app. If you're not travelling, return within 10 minutes or your working time will be paused."
-            : "Tap Switch to Office in the app. If you're not travelling, return within 10 minutes or your working time will be paused.",
+            ? "Tap Switch to Home in the app. If you're not travelling, return within 5 minutes or your working time will be paused."
+            : "Tap Switch to Office in the app. If you're not travelling, return within 5 minutes or your working time will be paused.",
           {
             type: "HYBRID_DEPARTURE",
             attendanceId: checkIn.id,
@@ -847,6 +867,7 @@ export async function POST(req: NextRequest) {
   // A timed permission's pause is managed on its own timeline — skip the
   // geofence auto-pause entirely while one is open, so the two never both
   // try to act on the same session's pause state for the same ping.
+  let leftOffice = false;
   if (!permissionResult.active && reliable) {
     // For a FIELD profile, geofencing only applies while their *current*
     // segment is OFFICE — reusing the office target evaluateWorkSegment
@@ -860,7 +881,11 @@ export async function POST(req: NextRequest) {
         : user.workMode === "HYBRID"
           ? hybridTarget
           : await resolveSessionTarget(user, checkIn.checkInMode, ping);
-    await evaluatePauseState(checkIn, target, ping, { skipWarningPush: user.workMode === "HYBRID" });
+    const outcome = await evaluatePauseState(checkIn, target, ping, {
+      skipWarningPush: user.workMode === "HYBRID",
+      checkOutWhenLeft: user.workMode === "OFFICE",
+    });
+    leftOffice = outcome.checkedOut;
   }
 
   await prisma.locationPing.create({
@@ -877,6 +902,11 @@ export async function POST(req: NextRequest) {
   // not from the future), drop duplicates, and any that coincide with the main ping.
   if (parsed.data.trail?.length) {
     await storeTrailSamples(checkIn.userId, parsed.data.trail, checkIn.timestamp, new Date(Date.now() + 60_000), timestamp);
+  }
+
+  if (leftOffice) {
+    // The client stops tracking and tells the employee why (see lib/locationTracker.ts).
+    return NextResponse.json({ tracking: false, reason: "LEFT_AREA" });
   }
 
   if (permissionResult.autoCheckedOut) {

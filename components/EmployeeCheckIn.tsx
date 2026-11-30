@@ -132,6 +132,24 @@ export default function EmployeeCheckIn({ employeeCode, firstName, requests, foo
     return () => clearTimeout(t);
   }, [loadStatus]);
 
+  // The server ended this session (e.g. checked the employee out for leaving the office area): refresh and say why.
+  useEffect(() => {
+    const onEnded = (e: Event) => {
+      const reason = (e as CustomEvent<{ reason: string | null }>).detail?.reason;
+      setTracking(false);
+      void loadStatus();
+      router.refresh();
+      if (reason === "LEFT_AREA") {
+        setNotice({
+          tone: "error",
+          message: "You were checked out automatically because you left the office area without a permission. Check in again when you are back at the office.",
+        });
+      }
+    };
+    window.addEventListener("tracking-ended", onEnded);
+    return () => window.removeEventListener("tracking-ended", onEnded);
+  }, [loadStatus, router]);
+
   useEffect(() => {
     let cancelled = false;
     fetch("/api/kiosk/office-location")

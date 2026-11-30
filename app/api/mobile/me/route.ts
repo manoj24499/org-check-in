@@ -37,6 +37,8 @@ export async function GET(req: NextRequest) {
     // /api/mobile/me/profile-photo) or fall back to initials, without an
     // extra round trip just to find out there isn't one.
     hasProfilePhoto: user.hasProfilePhoto,
+    // True until the employee has given their date of birth: the app then shows its one-time prompt.
+    needsDateOfBirth: user.dateOfBirth === null,
   });
 }
 

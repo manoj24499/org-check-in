@@ -209,7 +209,7 @@ const MAX_REQUEST_BYTES = 6 * 1024 * 1024;
  * area (distance minus accuracy is within the radius) is let in. Worse than this, the reading says too little to
  * decide either way, so the person is asked to retry rather than told they are outside.
  */
-const IMPRECISE_LOCATION_M = 300;
+const IMPRECISE_LOCATION_M = 100;
 
 function impreciseLocationMessage(accuracy: number): string {
   return `Your device could only locate you to within about ${Math.round(accuracy)} m, which is too rough to confirm you are at the right place. Turn on Wi-Fi and location services (or move near a window) and try again.`;

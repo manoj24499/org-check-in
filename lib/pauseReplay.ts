@@ -7,7 +7,7 @@ import { haversineDistanceMeters } from "@/lib/geofence";
 // throttled background delivery (the app was backgrounded, the OS throttled it, a brief connectivity gap)
 // could be mistaken for a genuine run of readings.
 export const MAX_STREAK_GAP_MS = 5 * 60 * 1000;
-export const GRACE_PERIOD_MS = 10 * 60 * 1000;
+export const GRACE_PERIOD_MS = 5 * 60 * 1000;
 export const STREAK_LENGTH = 3;
 
 /**
@@ -36,8 +36,8 @@ export interface ReplayedPause {
 /**
  * Replays a session's location readings, oldest first, through the same state machine the live evaluator
  * runs on each ping, and returns the pauses it would have produced:
- *  - 3 readings in a row outside the area (each at most 5 minutes apart) starts a 10-minute warning;
- *  - still outside when the warning has run 10 minutes: paused, counted from when the warning started;
+ *  - 3 readings in a row outside the area (each at most 5 minutes apart) starts a 5-minute warning;
+ *  - still outside when the warning has run 5 minutes: paused, counted from when the warning started;
  *  - 3 readings in a row back inside ends the pause.
  * Pure: no database access, so it is easy to reason about and test.
  */
