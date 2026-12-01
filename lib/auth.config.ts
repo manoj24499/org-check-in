@@ -36,7 +36,18 @@ export const authConfig = {
         // never on later token refreshes — app/auth/continue uses it to tell a
         // brand-new sign-in apart from an old, merely still-valid cookie.
         token.signedInAt = Date.now();
+        token.browserId = user.browserId;
         return token;
+      }
+      // An employee's web sign-in stops working once an admin approves a different browser or resets the
+      // registered one (lib/browserBinding.ts). A lookup failure keeps the session, as for admins below.
+      if (token.role === "EMPLOYEE" && typeof token.id === "string" && typeof token.browserId === "string") {
+        try {
+          const { isEmployeeBrowserSessionStale } = await import("@/lib/browserBinding");
+          if (await isEmployeeBrowserSessionStale(token.id, token.browserId as string)) return null;
+        } catch (err) {
+          console.error("[auth] browser binding check failed:", err);
+        }
       }
       // An admin's sign-in stops being valid once their password has been changed or reset after it. Returning
       // null makes Auth.js drop the session. A lookup failure keeps the session rather than signing everyone out.

@@ -12,7 +12,7 @@ function istToday(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
 }
 
-const TITLE = { leave: "Request leave", permission: "Request permission", overtime: "Request overtime" } as const;
+const TITLE = { leave: "Request Leave", permission: "Request Permission", overtime: "Request Overtime" } as const;
 
 export default function RequestButtons({ leaveOptions }: { leaveOptions: LeaveOption[] }) {
   const router = useRouter();
@@ -139,7 +139,7 @@ export default function RequestButtons({ leaveOptions }: { leaveOptions: LeaveOp
                     <select value={leaveType} onChange={(e) => setLeaveType(e.target.value as LeaveOption["type"])}>
                       {leaveOptions.map((o) => (
                         <option key={o.type} value={o.type}>
-                          {o.label} · {o.remaining} left
+                          {o.label} · {o.remaining} Left
                         </option>
                       ))}
                     </select>
@@ -202,7 +202,7 @@ export default function RequestButtons({ leaveOptions }: { leaveOptions: LeaveOp
                 <button type="submit" className="btn btn-primary" style={{ flex: 1 }} disabled={busy}>
                   <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
                     {busy && <Loader2 size={16} className="animate-spin" />}
-                    {busy ? "Sending…" : "Send request"}
+                    {busy ? "Sending…" : "Send Request"}
                   </span>
                 </button>
               </div>

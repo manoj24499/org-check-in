@@ -49,7 +49,7 @@ async function handlePost(req: NextRequest) {
   // already-activated admin's email matching here would be a bug
   // elsewhere, not something this endpoint should ever act on.
   const user = await prisma.user.findFirst({
-    where: { email, role: "ADMIN", isOwner: true, active: true, passwordHash: null },
+    where: { email: { equals: email, mode: "insensitive" }, role: "ADMIN", isOwner: true, active: true, passwordHash: null },
     select: { id: true, name: true, organization: { select: { name: true, isTrial: true } } },
   });
   if (!user) return;

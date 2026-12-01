@@ -2,11 +2,12 @@ import { auth } from "@/lib/auth";
 import Providers from "@/components/Providers";
 import TabSecurity from "@/components/TabSecurity";
 import MyPageSidebar from "@/components/mypage/MyPageSidebar";
+import { formatPersonName } from "@/lib/textFormat";
 import "./mypage.css";
 
 export default async function MyPageLayout({ children }: { children: React.ReactNode }) {
   const session = await auth();
-  const name = session?.user?.name ?? "";
+  const name = formatPersonName(session?.user?.name ?? "");
   const initials =
     name
       .split(/\s+/)

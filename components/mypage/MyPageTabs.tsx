@@ -100,9 +100,9 @@ export default function MyPageTabs({ data }: { data: TabsData }) {
           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
             <h2 style={{ margin: 0, fontSize: 22, lineHeight: "28px", fontWeight: 700 }}>{data.monthLabel}</h2>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-              <span className="chip" style={{ background: TONE_STYLE.ok.bg, color: TONE_STYLE.ok.color }}>{data.counts.present} present</span>
-              <span className="chip" style={{ background: TONE_STYLE.wait.bg, color: TONE_STYLE.wait.color }}>{data.counts.late} late</span>
-              <span className="chip" style={{ background: TONE_STYLE.info.bg, color: TONE_STYLE.info.color }}>{data.counts.leave} leave</span>
+              <span className="chip" style={{ background: TONE_STYLE.ok.bg, color: TONE_STYLE.ok.color }}>{data.counts.present} Present</span>
+              <span className="chip" style={{ background: TONE_STYLE.wait.bg, color: TONE_STYLE.wait.color }}>{data.counts.late} Late</span>
+              <span className="chip" style={{ background: TONE_STYLE.info.bg, color: TONE_STYLE.info.color }}>{data.counts.leave} Leave</span>
             </div>
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", gap: 8 }}>
@@ -170,10 +170,10 @@ export default function MyPageTabs({ data }: { data: TabsData }) {
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 6, flexBasis: "100%", justifyContent: "flex-end", flexWrap: "wrap" }}>
                     <span className="sub" style={{ fontSize: 13 }}>{r.status === "Approved" ? "Already approved. Cancel it anyway?" : "Cancel this request?"}</span>
                     <button type="button" className="btn btn-primary" style={{ minHeight: 34, padding: "0 14px", fontSize: 13 }} disabled={busyId === r.id} onClick={() => void cancelRequest(r)}>
-                      {busyId === r.id ? "Cancelling…" : "Yes, cancel"}
+                      {busyId === r.id ? "Cancelling…" : "Yes, Cancel"}
                     </button>
                     <button type="button" className="mp-link" disabled={busyId === r.id} onClick={() => { setConfirmId(null); setCancelError(null); }}>
-                      Keep it
+                      Keep It
                     </button>
                   </span>
                 ) : (

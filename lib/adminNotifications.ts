@@ -17,6 +17,7 @@ export type NotificationKind =
   | "TRACKING_STOPPED"
   | "PHONE_STILL"
   | "NEW_PHONE"
+  | "NEW_BROWSER"
   | "PIN_FAILURES"
   | "LEAVE_CANCELLED"
   | "MEETING"
@@ -38,7 +39,7 @@ export interface AdminNotification {
   permission?: { id: string; startTime: string; endTime: string };
 }
 
-const KEY_PATTERN = /^(tracking|face|facesvc|outside|still|phone|pin|leavecancel|meeting|support):[A-Za-z0-9:_.\-]{1,100}$/;
+const KEY_PATTERN = /^(tracking|face|facesvc|outside|still|phone|browser|pin|leavecancel|meeting|support):[A-Za-z0-9:_.\-]{1,100}$/;
 /** Only these keys can be dismissed through the API. */
 export function isDismissibleKey(key: string): boolean {
   return KEY_PATTERN.test(key);
@@ -64,6 +65,11 @@ export function stillKey(attendanceId: string): string {
 /** One attempt to sign in from a phone that isn't the registered one. A new attempt gets a new key. */
 export function newPhoneKey(userId: string, attemptedAt: Date): string {
   return `phone:${userId}:${minute(attemptedAt)}`;
+}
+
+/** One attempt to sign in to the web portal from a browser that isn't the registered one. */
+export function newBrowserKey(userId: string, attemptedAt: Date): string {
+  return `browser:${userId}:${minute(attemptedAt)}`;
 }
 
 /** One employee's run of wrong PINs. A new hour of guessing gets a new key and alerts again. */
@@ -114,7 +120,7 @@ export async function getAdminNotifications(
   const outsideMs = settings.outsideAlertMinutes * 60_000;
 
   const pinSince = new Date(now.getTime() - PIN_ALERT_WINDOW_MS);
-  const [dismissed, permissions, silent, missed, faceStatus, unavailableToday, outside, still, newPhones, meetings, supportTickets, webPinFails, cancelledLeaves] = await Promise.all([
+  const [dismissed, permissions, silent, missed, faceStatus, unavailableToday, outside, still, newPhones, meetings, supportTickets, webPinFails, cancelledLeaves, newBrowsers] = await Promise.all([
     options.includeDismissed ? Promise.resolve(new Set<string>()) : getDismissedKeys(organizationId),
     prisma.timedPermission.findMany({
       where: { approvalStatus: "PENDING", attendance: { user: { organizationId } } },
@@ -187,6 +193,11 @@ export async function getAdminNotifications(
       orderBy: { cancelledAt: "desc" },
       take: 100,
       select: { id: true, type: true, startDate: true, endDate: true, days: true, cancelledAt: true, user: { select: { id: true, name: true, employeeCode: true } } },
+    }),
+    // A browser that tried to sign in to the web portal and was refused, still waiting for approval.
+    prisma.user.findMany({
+      where: { organizationId, active: true, pendingBrowserId: { not: null }, pendingBrowserAt: { gte: new Date(now.getTime() - 14 * 24 * 3600 * 1000) } },
+      select: { id: true, name: true, employeeCode: true, pendingBrowserLabel: true, pendingBrowserAt: true },
     }),
   ]);
 
@@ -269,7 +280,22 @@ export async function getAdminNotifications(
     });
   }
 
-  const dayTime = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
+  for (const u of newBrowsers) {
+    if (!u.pendingBrowserAt) continue;
+    const key = newBrowserKey(u.id, u.pendingBrowserAt);
+    if (dismissed.has(key)) continue;
+    out.push({
+      key,
+      kind: "NEW_BROWSER",
+      title: "Web sign-in from a different browser",
+      message: `${u.name} tried to sign in to the web portal on ${u.pendingBrowserLabel ?? "an unknown browser"}, which isn't their registered browser, and was refused. Open their profile to approve it if they really use this browser now.`,
+      occurredAt: u.pendingBrowserAt.toISOString(),
+      employee: { id: u.id, name: u.name, employeeCode: u.employeeCode },
+      dismissible: true,
+    });
+  }
+
+  const dayTime =new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
   for (const m of meetings) {
     const key = `meeting:${m.id}`;
     if (dismissed.has(key)) continue;
@@ -389,6 +415,6 @@ export async function getAdminNotifications(
     });
   }
 
-  const rank: Record<NotificationKind, number> = { PERMISSION_REQUEST: 0, PIN_FAILURES: 0.5, LEAVE_CANCELLED: 0.7, SUPPORT: 1, OUTSIDE_AREA: 2, TRACKING_STOPPED: 3, NEW_PHONE: 4, PHONE_STILL: 5, MEETING: 6, FACE_SERVICE: 7, FACE_MISSED: 8 };
+  const rank: Record<NotificationKind, number> = { PERMISSION_REQUEST: 0, PIN_FAILURES: 0.5, LEAVE_CANCELLED: 0.7, SUPPORT: 1, OUTSIDE_AREA: 2, TRACKING_STOPPED: 3, NEW_PHONE: 4, NEW_BROWSER: 4, PHONE_STILL: 5, MEETING: 6, FACE_SERVICE: 7, FACE_MISSED: 8 };
   return out.sort((a, b) => rank[a.kind] - rank[b.kind] || b.occurredAt.localeCompare(a.occurredAt));
 }

@@ -8,6 +8,7 @@ import { issueUserToken } from "@/lib/userToken";
 import { APP_BASE_URL } from "@/lib/appUrl";
 import { sendEmail, trialActivationEmail } from "@/lib/email";
 import { TRIAL_DAYS, TRIAL_EMPLOYEE_LIMIT } from "@/lib/trial";
+import { formatPersonName } from "@/lib/textFormat";
 
 const ACTIVATION_TTL_MS = 72 * 60 * 60_000;
 const TEAM_SIZES = ["1-5", "6-20", "21-50", "51-200", "200+"] as const;
@@ -15,7 +16,7 @@ const TEAM_SIZES = ["1-5", "6-20", "21-50", "51-200", "200+"] as const;
 const bodySchema = z.object({
   organizationName: z.string().trim().min(1).max(120),
   slug: z.string().min(1),
-  adminName: z.string().trim().min(1).max(120),
+  adminName: z.string().trim().min(1).max(120).transform(formatPersonName),
   adminEmail: z.string().trim().toLowerCase().email(),
   // About the organization, so we know who is trying the product.
   phone: z.string().trim().min(6).max(20).regex(/^[0-9+()\-\s]+$/),

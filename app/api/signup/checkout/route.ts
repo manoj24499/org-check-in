@@ -9,6 +9,7 @@ import { findActiveHold } from "@/lib/billing/holds";
 import { getGateway } from "@/lib/billing/gateway";
 import { MARKETING_SITE_URL } from "@/lib/marketingSiteUrl";
 import { withCors, corsPreflight } from "@/lib/cors";
+import { formatPersonName } from "@/lib/textFormat";
 
 export function OPTIONS() {
   return corsPreflight();
@@ -20,7 +21,7 @@ const bodySchema = z.object({
   seats: z.number().int(),
   organizationName: z.string().trim().min(1).max(120),
   slug: z.string().min(1),
-  adminName: z.string().trim().min(1).max(120),
+  adminName: z.string().trim().min(1).max(120).transform(formatPersonName),
   adminEmail: z.string().trim().toLowerCase().email(),
   acceptTerms: z.literal(true),
 });

@@ -8,9 +8,9 @@ import ChangePinButton from "@/components/ChangePinButton";
 
 const LINKS = [
   { id: "today", label: "Today", anim: "hop", Icon: Home },
-  { id: "insights", label: "Hours & overtime", short: "Hours", anim: "tick", Icon: Clock },
-  { id: "workspace", label: "Calendar & activity", short: "Calendar", anim: "flip", Icon: CalendarDays },
-  { id: "leave", label: "Leave balances", short: "Leave", anim: "spin", Icon: ChartPie },
+  { id: "insights", label: "Hours & Overtime", short: "Hours", anim: "tick", Icon: Clock },
+  { id: "workspace", label: "Calendar & Activity", short: "Calendar", anim: "flip", Icon: CalendarDays },
+  { id: "leave", label: "Leave Balances", short: "Leave", anim: "spin", Icon: ChartPie },
 ] as const;
 
 export default function MyPageSidebar({ name, initials, employeeCode }: { name: string; initials: string; employeeCode: string }) {
@@ -92,7 +92,7 @@ export default function MyPageSidebar({ name, initials, employeeCode }: { name: 
             <span className="ico ico-nudge">
               <LogOut size={19} strokeWidth={1.9} aria-hidden />
             </span>
-            <span className="lbl">Sign out</span>
+            <span className="lbl">Sign Out</span>
           </button>
         </div>
       </aside>

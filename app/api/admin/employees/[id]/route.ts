@@ -10,6 +10,8 @@ import { decodePhoto, MAX_PHOTO_BYTES } from "@/lib/photoUpload";
 import { embedFace } from "@/lib/faceVerify";
 import { PayloadTooLargeError, readJsonWithLimit } from "@/lib/readJsonBody";
 import { istDateKey, parseDateOnlyKey } from "@/lib/istTime";
+import { forgetBoundBrowser } from "@/lib/browserBinding";
+import { formatPersonName, normalizeEmail } from "@/lib/textFormat";
 
 const actionSchema = z.object({
   action: z.enum([
@@ -18,6 +20,8 @@ const actionSchema = z.object({
     "set-active",
     // Set, correct or clear the employee's date of birth (they can only give it once themselves).
     "set-date-of-birth",
+    // Correct the name and/or email given at creation (single add or bulk upload).
+    "update-details",
     "update-wfh-location",
     "update-hybrid-location",
     "clear-wfh-location",
@@ -28,10 +32,16 @@ const actionSchema = z.object({
     // phone so the next one to sign in becomes it.
     "approve-device",
     "reset-device",
+    // Web portal browser binding (lib/browserBinding.ts), same idea as the phone actions above.
+    "approve-browser",
+    "reset-browser",
   ]),
   active: z.boolean().optional(),
   // "YYYY-MM-DD" for "set-date-of-birth"; null clears it.
   dateOfBirth: z.string().nullable().optional(),
+  // For "update-details"; either may be omitted to leave it unchanged.
+  name: z.string().trim().min(1).max(120).transform(formatPersonName).optional(),
+  email: z.string().trim().email().max(254).transform(normalizeEmail).optional(),
   latitude: z.number().min(-90).max(90).optional(),
   longitude: z.number().min(-180).max(180).optional(),
   radiusMeters: z.number().min(1).max(100_000).optional(),
@@ -151,6 +161,35 @@ export async function PATCH(
     }
     await prisma.user.update({ where: { id }, data: { dateOfBirth: dob } });
     return NextResponse.json({ ok: true });
+  }
+
+  if (parsed.data.action === "update-details") {
+    const { name, email } = parsed.data;
+    if (name === undefined && email === undefined) {
+      return NextResponse.json({ error: "Nothing to update." }, { status: 400 });
+    }
+    // email is globally unique (see the User model), so check across every organization.
+    if (email !== undefined && email !== user.email.toLowerCase()) {
+      const taken = await prisma.user.findFirst({
+        where: { email: { equals: email, mode: "insensitive" }, NOT: { id } },
+        select: { id: true },
+      });
+      if (taken) return NextResponse.json({ error: "Email already in use." }, { status: 409 });
+    }
+    try {
+      const updated = await prisma.user.update({
+        where: { id },
+        data: { ...(name !== undefined ? { name } : {}), ...(email !== undefined ? { email } : {}) },
+        select: { name: true, email: true },
+      });
+      return NextResponse.json({ ok: true, employee: updated });
+    } catch (err) {
+      // Lost a race with another write claiming the same email.
+      if ((err as { code?: string }).code === "P2002") {
+        return NextResponse.json({ error: "Email already in use." }, { status: 409 });
+      }
+      throw err;
+    }
   }
 
   if (parsed.data.action === "set-active") {
@@ -337,6 +376,41 @@ export async function PATCH(
         },
       });
     }
+    return NextResponse.json({ ok: true });
+  }
+
+  if (parsed.data.action === "approve-browser" || parsed.data.action === "reset-browser") {
+    // The old browser's session stops working because its browser id no longer matches the registered one
+    // (checked in lib/auth.config.ts's jwt callback).
+    if (parsed.data.action === "approve-browser") {
+      if (!user.pendingBrowserId) {
+        return NextResponse.json({ error: "No browser is waiting for approval." }, { status: 400 });
+      }
+      await prisma.user.update({
+        where: { id },
+        data: {
+          boundBrowserId: user.pendingBrowserId,
+          boundBrowserLabel: user.pendingBrowserLabel,
+          boundBrowserAt: new Date(),
+          pendingBrowserId: null,
+          pendingBrowserLabel: null,
+          pendingBrowserAt: null,
+        },
+      });
+    } else {
+      await prisma.user.update({
+        where: { id },
+        data: {
+          boundBrowserId: null,
+          boundBrowserLabel: null,
+          boundBrowserAt: null,
+          pendingBrowserId: null,
+          pendingBrowserLabel: null,
+          pendingBrowserAt: null,
+        },
+      });
+    }
+    forgetBoundBrowser(id);
     return NextResponse.json({ ok: true });
   }
 

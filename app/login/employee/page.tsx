@@ -7,6 +7,25 @@ import AuthSplit, { EMPLOYEE_PANEL } from "@/components/AuthSplit";
 import { ErrorNote, PasswordField, SubmitButton, TextField } from "@/components/AuthFields";
 import { showSignInPreloader } from "@/lib/signInPreloader";
 
+// Must match BROWSER_NOT_APPROVED_CODE in lib/browserBinding.ts (not imported: that module pulls in Prisma).
+const BROWSER_NOT_APPROVED_CODE = "browser_not_approved";
+const BROWSER_ID_KEY = "checkin_browser_id";
+
+/** This browser's id for the registered-browser check, created on first use and kept in localStorage. */
+function getBrowserId(): string | null {
+  try {
+    let id = localStorage.getItem(BROWSER_ID_KEY);
+    if (!id) {
+      id = crypto.randomUUID();
+      localStorage.setItem(BROWSER_ID_KEY, id);
+    }
+    return id;
+  } catch {
+    // Storage blocked: sign in without an id (let through, see lib/browserBinding.ts).
+    return null;
+  }
+}
+
 export default function EmployeeLoginPage() {
   const [loading, setLoading] = useState(false);
   // True once the credentials were accepted and we're waiting for the portal to open.
@@ -24,12 +43,17 @@ export default function EmployeeLoginPage() {
       organizationCode: form.get("organizationCode"),
       employeeCode: form.get("employeeCode"),
       pin: form.get("pin"),
+      browserId: getBrowserId() ?? "",
       redirect: false,
     });
 
     if (res?.error) {
       setLoading(false);
-      setError("Invalid organization code, employee ID, or PIN.");
+      setError(
+        res.code === BROWSER_NOT_APPROVED_CODE
+          ? "This account is registered to a different browser. Your admin has been told you tried to sign in here. Once they approve this browser, sign in again."
+          : "Invalid organization code, employee ID, or PIN.",
+      );
     } else {
       // Stay busy until the portal opens (see components/AdminSignInForm.tsx); the timeout is a safety net.
       setRedirecting(true);

@@ -11,6 +11,7 @@ import { computeWorkedMs } from "@/lib/attendanceHours";
 import { getCalendarSpecialDays, getLeaveBalances } from "@/lib/timeOff";
 import { istDateKey, istTimeOfDay } from "@/lib/istTime";
 import { istGreeting } from "@/lib/greeting";
+import { formatPersonName } from "@/lib/textFormat";
 
 export const dynamic = "force-dynamic";
 
@@ -124,10 +125,11 @@ export default async function MyPage() {
       };
       let when = next(todayDate.getUTCFullYear());
       if (when.getTime() < todayDate.getTime()) when = next(todayDate.getUTCFullYear() + 1);
-      const parts = u.name.split(/\s+/).filter(Boolean);
+      const name = formatPersonName(u.name);
+      const parts = name.split(/\s+/).filter(Boolean);
       return {
         id: u.id,
-        name: u.name,
+        name,
         initials: parts.slice(0, 2).map((p) => p[0]!.toUpperCase()).join("") || "?",
         dateLabel: fmtDateOnly(when),
         inDays: Math.round((when.getTime() - todayDate.getTime()) / DAY_MS),
@@ -138,7 +140,8 @@ export default async function MyPage() {
     .slice(0, 3);
 
   const chrono = [...records].reverse();
-  const firstName = (session.user.name ?? "").trim().split(/\s+/)[0] || "there";
+  const displayName = formatPersonName(session.user.name ?? "");
+  const firstName = displayName.split(/\s+/)[0] || "there";
 
   // ---- pair each check-in with the next check-out ----
   const hoursByDay = new Map<string, number>();
@@ -236,10 +239,10 @@ export default async function MyPage() {
     const when = k === todayKey ? fmtTime(r.timestamp) : `${fmtWeekday(r.timestamp)} ${fmtTime(r.timestamp)}`;
     if (r.type === "CHECK_IN") {
       const late = r.lateMinutes ?? 0;
-      return { when, title: "Checked in", detail: r.method === "PIN" ? "Face verified" : r.method, badge: late > 0 ? `Late ${late}m` : "On time", tone: late > 0 ? "wait" : "ok" };
+      return { when, title: "Checked In", detail: r.method === "PIN" ? "Face Verified" : r.method, badge: late > 0 ? `Late ${late}m` : "On Time", tone: late > 0 ? "wait" : "ok" };
     }
     const ms = durationForCheckOut.get(r.id);
-    return { when, title: ms !== undefined ? `Checked out · ${fmtDur(ms)} worked` : "Checked out", detail: r.method === "PIN" ? "Face verified" : r.method, badge: "Complete", tone: "ok" };
+    return { when, title: ms !== undefined ? `Checked Out · ${fmtDur(ms)} Worked` : "Checked Out", detail: r.method === "PIN" ? "Face Verified" : r.method, badge: "Complete", tone: "ok" };
   });
 
   // ---- requests ----
@@ -247,25 +250,25 @@ export default async function MyPage() {
   const requests: Req[] = [
     ...leaveReqs.map<Req>((r) => ({
       letter: "L", at: r.createdAt.getTime(), id: r.id, kind: "leave", canCancel: r.status === "PENDING" || (r.status === "APPROVED" && !r.markedByAdmin && r.startDate.getTime() >= keyToDate(todayKey).getTime()),
-      title: `${LEAVE_LABEL[r.type] ?? r.type} leave · ${fmtDateOnly(r.startDate)}${r.days > 1 ? `–${fmtDateOnly(r.endDate)}` : ""}`,
-      sub: `${r.days} day${r.days === 1 ? "" : "s"} · requested ${fmtDay(r.createdAt)}`,
+      title: `${LEAVE_LABEL[r.type] ?? r.type} Leave · ${fmtDateOnly(r.startDate)}${r.days > 1 ? `–${fmtDateOnly(r.endDate)}` : ""}`,
+      sub: `${r.days} Day${r.days === 1 ? "" : "s"} · Requested ${fmtDay(r.createdAt)}`,
       status: statusTone(r.status).label, tone: statusTone(r.status).tone,
     })),
     ...permissions.map<Req>((p) => ({
       letter: "P", at: p.createdAt.getTime(), id: p.id, kind: "permission", canCancel: p.approvalStatus === "PENDING" || (p.approvalStatus === "APPROVED" && p.startTime.getTime() > now.getTime()),
-      title: `Timed permission · ${fmtDay(p.startTime)} ${fmtTime(p.startTime)}–${fmtTime(p.endTime)}`,
-      sub: `${fmtDur(p.endTime.getTime() - p.startTime.getTime())} · requested ${fmtDay(p.createdAt)}`,
+      title: `Timed Permission · ${fmtDay(p.startTime)} ${fmtTime(p.startTime)}–${fmtTime(p.endTime)}`,
+      sub: `${fmtDur(p.endTime.getTime() - p.startTime.getTime())} · Requested ${fmtDay(p.createdAt)}`,
       status: statusTone(p.approvalStatus).label, tone: statusTone(p.approvalStatus).tone,
     })),
     ...overtime.map<Req>((o) => ({
       letter: "O", at: o.createdAt.getTime(), id: o.id, kind: "overtime", canCancel: (o.status === "PENDING" || o.status === "APPROVED") && !o.submittedAt,
-      title: `Overtime · until ${fmtTime(o.estimatedEndAt)}`,
+      title: `Overtime · Until ${fmtTime(o.estimatedEndAt)}`,
       sub: o.reason.length > 60 ? `${o.reason.slice(0, 60)}…` : o.reason,
       status: statusTone(o.status).label, tone: statusTone(o.status).tone,
     })),
     ...manual.map<Req>((m) => ({
       letter: "M", at: m.createdAt.getTime(), id: m.id, kind: "manual", canCancel: m.status === "PENDING",
-      title: `Manual entry · ${m.date}`,
+      title: `Manual Entry · ${m.date}`,
       sub: m.reason.length > 60 ? `${m.reason.slice(0, 60)}…` : m.reason,
       status: statusTone(m.status).label, tone: statusTone(m.status).tone,
     })),
@@ -276,10 +279,10 @@ export default async function MyPage() {
   const sameDayIST = (d: Date) => istDateKey(d) === todayKey;
   const decision = (s: string) =>
     s === "APPROVED"
-      ? { word: "approved", label: "Approved", tone: "good" as const, icon: "check" as const }
+      ? { word: "Approved", label: "Approved", tone: "good" as const, icon: "check" as const }
       : s === "REJECTED"
-        ? { word: "declined", label: "Declined", tone: "bad" as const, icon: "close" as const }
-        : { word: "pending", label: "Awaiting approval", tone: "warn" as const, icon: "clock" as const };
+        ? { word: "Declined", label: "Declined", tone: "bad" as const, icon: "close" as const }
+        : { word: "Pending", label: "Awaiting Approval", tone: "warn" as const, icon: "clock" as const };
   const monthAgo = now.getTime() - 30 * DAY_MS;
   for (const r of leaveReqs) {
     if (r.status === "CANCELLED") continue;
@@ -294,15 +297,15 @@ export default async function MyPage() {
       kind: "approvals",
       tone: d.tone,
       icon: d.icon,
-      title: r.status === "PENDING" ? "Leave request pending" : `Leave ${d.word}`,
+      title: r.status === "PENDING" ? "Leave Request Pending" : `Leave ${d.word}`,
       time: fmtDateOnly(r.startDate),
-      summary: `${label} · ${range} · ${r.days} ${r.days === 1 ? "day" : "days"}`,
+      summary: `${label} · ${range} · ${r.days} ${r.days === 1 ? "Day" : "Days"}`,
       details: [
-        { k: "Type", v: `${label} leave` },
+        { k: "Type", v: `${label} Leave` },
         { k: "Dates", v: range },
         { k: "Days", v: String(r.days) },
-        ...(r.status === "APPROVED" && bal ? [{ k: "Balance now", v: `${bal.remaining} / ${bal.quota} days`, tone: "good" as const }] : []),
-        ...(r.status === "REJECTED" && r.reviewNote ? [{ k: "Note from admin", v: r.reviewNote }] : []),
+        ...(r.status === "APPROVED" && bal ? [{ k: "Balance Now", v: `${bal.remaining} / ${bal.quota} Days`, tone: "good" as const }] : []),
+        ...(r.status === "REJECTED" && r.reviewNote ? [{ k: "Note from Admin", v: r.reviewNote }] : []),
         { k: "Status", v: d.label, tone: d.tone },
       ],
       cta: "View in Requests",
@@ -318,13 +321,13 @@ export default async function MyPage() {
       kind: "approvals",
       tone: d.tone,
       icon: d.icon,
-      title: o.status === "PENDING" ? "Overtime request pending" : o.status === "REJECTED" ? "Overtime request declined" : "Overtime approved",
+      title: o.status === "PENDING" ? "Overtime Request Pending" : o.status === "REJECTED" ? "Overtime Request Declined" : "Overtime Approved",
       time: fmtDay(o.estimatedEndAt),
       summary: `Until ${fmtTime(o.estimatedEndAt)}${o.reason ? ` · ${o.reason}` : ""}`,
       details: [
-        { k: "Requested until", v: `${fmtDay(o.estimatedEndAt)} · ${fmtTime(o.estimatedEndAt)}` },
+        { k: "Requested Until", v: `${fmtDay(o.estimatedEndAt)} · ${fmtTime(o.estimatedEndAt)}` },
         ...(o.reason ? [{ k: "Reason", v: o.reason }] : []),
-        { k: "Decision", v: o.status === "PENDING" ? "Awaiting review" : d.label, tone: d.tone },
+        { k: "Decision", v: o.status === "PENDING" ? "Awaiting Review" : d.label, tone: d.tone },
       ],
       cta: "View in Requests",
       target: "requests",
@@ -339,7 +342,7 @@ export default async function MyPage() {
       kind: "approvals",
       tone: d.tone,
       icon: d.icon,
-      title: p.approvalStatus === "PENDING" ? "Permission request pending" : `Permission ${d.word}`,
+      title: p.approvalStatus === "PENDING" ? "Permission Request Pending" : `Permission ${d.word}`,
       time: fmtDay(p.startTime),
       summary: `${fmtTime(p.startTime)} – ${fmtTime(p.endTime)} · ${fmtDur(p.endTime.getTime() - p.startTime.getTime())}`,
       details: [
@@ -363,16 +366,16 @@ export default async function MyPage() {
       kind: "alerts",
       tone,
       icon: "clock",
-      title: half ? "Late arrival: half day" : "Late arrival recorded",
+      title: half ? "Late Arrival: Half Day" : "Late Arrival Recorded",
       time: sameDayIST(r.timestamp) ? fmtTime(r.timestamp) : fmtDay(r.timestamp),
       summary: `Checked in at ${fmtTime(r.timestamp)}${r.lateMinutes ? ` · ${r.lateMinutes} min late` : ""}`,
       details: [
         { k: "Date", v: fmtDay(r.timestamp) },
-        { k: "Checked in", v: fmtTime(r.timestamp) },
-        ...(r.lateMinutes ? [{ k: "Late by", v: `${r.lateMinutes} min`, tone }] : []),
-        { k: "Counted as", v: half ? "Half day" : "Permission", tone },
+        { k: "Checked In", v: fmtTime(r.timestamp) },
+        ...(r.lateMinutes ? [{ k: "Late By", v: `${r.lateMinutes} min`, tone }] : []),
+        { k: "Counted As", v: half ? "Half Day" : "Permission", tone },
       ],
-      cta: "See history",
+      cta: "See History",
       target: "activity",
       sortAt: r.timestamp.getTime(),
     });
@@ -385,13 +388,13 @@ export default async function MyPage() {
     // Consecutive leave days collapse into the first one so a week off isn't seven rows.
     if (s.kind === "leave" && specialDays[addDays(key, -1)]?.kind === "leave" && addDays(key, -1) >= todayKey) continue;
     const d = keyToDate(key);
-    upcoming.push({ key, mon: MONTHS[d.getUTCMonth()], day: String(d.getUTCDate()).padStart(2, "0"), title: s.kind === "holiday" ? s.label : `${s.label} leave`, sub: s.kind === "holiday" ? "Public holiday" : "Approved", tone: s.kind === "holiday" ? "info" : "ok" });
+    upcoming.push({ key, mon: MONTHS[d.getUTCMonth()], day: String(d.getUTCDate()).padStart(2, "0"), title: s.kind === "holiday" ? s.label : `${s.label} Leave`, sub: s.kind === "holiday" ? "Public Holiday" : "Approved", tone: s.kind === "holiday" ? "info" : "ok" });
   }
   for (const r of leaveReqs) {
     if (r.status !== "PENDING") continue;
     const key = r.startDate.toISOString().slice(0, 10);
     if (key < todayKey) continue;
-    upcoming.push({ key, mon: MONTHS[r.startDate.getUTCMonth()], day: String(r.startDate.getUTCDate()).padStart(2, "0"), title: `${LEAVE_LABEL[r.type] ?? r.type} leave`, sub: "Awaiting approval", tone: "wait" });
+    upcoming.push({ key, mon: MONTHS[r.startDate.getUTCMonth()], day: String(r.startDate.getUTCDate()).padStart(2, "0"), title: `${LEAVE_LABEL[r.type] ?? r.type} Leave`, sub: "Awaiting Approval", tone: "wait" });
   }
   upcoming.sort((a, b) => a.key.localeCompare(b.key));
 
@@ -403,10 +406,10 @@ export default async function MyPage() {
   const insights: InsightsData = {
     monthRange: `${MONTHS[monthIdx]} 1–${Number(todayKey.slice(8, 10))}`,
     onTimePct: monthDays.length ? Math.round((onTimeDays / monthDays.length) * 100) : 0,
-    onTimeLine: monthDays.length ? `${onTimeDays} of ${monthDays.length} days` : "No check-ins yet",
+    onTimeLine: monthDays.length ? `${onTimeDays} of ${monthDays.length} Days` : "No Check-Ins Yet",
     hours7,
     hoursTarget: 40,
-    leaveLine: `${totalUsed} of ${totalQuota} days`,
+    leaveLine: `${totalUsed} of ${totalQuota} Days`,
     leaveUsedPct: totalQuota > 0 ? Math.round((totalUsed / totalQuota) * 100) : 0,
     avgStart,
     week,
@@ -414,7 +417,7 @@ export default async function MyPage() {
   };
 
   const { greeting, dateLabel } = istGreeting(now);
-  const initials = (session.user.name ?? "?").split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join("");
+  const initials = (displayName || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join("");
 
   return (
     <>
@@ -441,9 +444,9 @@ export default async function MyPage() {
             </h1>
             <div style={{ height: 4, width: 120, marginTop: 8, borderRadius: 4, background: "var(--mp-primary)", transformOrigin: "left", animation: "mp-growx 1s cubic-bezier(.2,.7,.2,1) .6s backwards" }} />
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 16 }}>
-              <span className="chip">{lateDays === 0 && monthDays.length > 0 ? "No late arrivals this month" : `${lateDays} late this month`}</span>
-              <span className="chip">{hours7}h in the last 7 days</span>
-              <span className="chip">Avg start {avgStart}</span>
+              <span className="chip">{lateDays === 0 && monthDays.length > 0 ? "No Late Arrivals This Month" : `${lateDays} Late This Month`}</span>
+              <span className="chip">{hours7}h in the Last 7 Days</span>
+              <span className="chip">Avg Start {avgStart}</span>
             </div>
           </div>
         </div>

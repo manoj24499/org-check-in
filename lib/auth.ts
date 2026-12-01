@@ -1,4 +1,4 @@
-import NextAuth from "next-auth";
+import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { backfillPinLookupHash } from "@/lib/credentials";
@@ -7,6 +7,14 @@ import { getClientIp, isRateLimited, isPinGuessLimited } from "@/lib/rateLimit";
 import { recordPinFailure } from "@/lib/pinFailures";
 import { resolveOrgBySlug } from "@/lib/organization";
 import { authConfig } from "./auth.config";
+import { normalizeEmail } from "@/lib/textFormat";
+import { BROWSER_NOT_APPROVED_CODE, browserLabel, checkBrowser, cleanBrowserId } from "@/lib/browserBinding";
+
+// Thrown (rather than returning null) so the login page can tell "wrong PIN" apart from "right PIN, but this
+// isn't your registered browser" — signIn() hands this code back to the page.
+class BrowserNotApproved extends CredentialsSignin {
+  code = BROWSER_NOT_APPROVED_CODE;
+}
 
 // Every other PIN/password-checking endpoint in the app (kiosk scan, mobile
 // login, PIN change) is throttled — this is the one actual web login form,
@@ -39,13 +47,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         password: { label: "Password", type: "password" },
       },
       async authorize(credentials, request) {
-        const email = credentials?.email as string | undefined;
+        const rawEmail = credentials?.email as string | undefined;
         const password = credentials?.password as string | undefined;
-        if (!email || !password) return null;
+        if (!rawEmail || !password) return null;
+        // Emails are stored lowercase; matched case-insensitively so "Admin@Co.com" works, including for
+        // accounts saved before emails were lowercased.
+        const email = normalizeEmail(rawEmail);
         if (await checkLoginRateLimit("admin-login", request, email)) return null;
 
-        const user = await prisma.user.findUnique({
-          where: { email },
+        const user = await prisma.user.findFirst({
+          where: { email: { equals: email, mode: "insensitive" } },
           include: { organization: { select: { status: true } } },
         });
         if (
@@ -82,6 +93,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         organizationCode: { label: "Organization Code", type: "text" },
         employeeCode: { label: "Employee ID", type: "text" },
         pin: { label: "PIN", type: "password" },
+        browserId: { label: "Browser", type: "text" },
       },
       async authorize(credentials, request) {
         const organizationCode = credentials?.organizationCode as string | undefined;
@@ -115,6 +127,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         }
         if (!user.pinLookupHash) backfillPinLookupHash(user.id, user.organizationId, pin);
 
+        // Only after the PIN is right, so a stranger guessing PINs can't raise "new browser" alerts.
+        const browserId = cleanBrowserId(credentials?.browserId);
+        const allowed = await checkBrowser(user, browserId, browserLabel(request.headers.get("user-agent")));
+        if (!allowed) throw new BrowserNotApproved();
+
         return {
           id: user.id,
           name: user.name,
@@ -122,6 +139,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           role: user.role,
           employeeCode: user.employeeCode,
           organizationId: user.organizationId,
+          browserId: browserId ?? undefined,
         };
       },
     }),

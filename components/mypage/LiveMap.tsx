@@ -115,7 +115,7 @@ export default function LiveMap({ office, active }: { office: Office | null; act
           background: "rgba(255,255,255,0.92)", border: "1px solid rgba(26,21,18,0.12)", color: problem ? "#b3453f" : "#1a1512",
         }}
       >
-        {problem ?? (fix ? `Live location · accurate to ${Math.round(fix.accuracy)} m` : "Finding your location…")}
+        {problem ?? (fix ? `Live Location · Accurate to ${Math.round(fix.accuracy)} m` : "Finding your location…")}
       </span>
     </div>
   );

@@ -5,6 +5,7 @@ import { requireAdmin } from "@/lib/requireAdmin";
 import { checkTrialEmployeeLimit } from "@/lib/trial";
 import { generateUniquePins, hashPin, allocateNextEmployeeCode, pinLookupHash } from "@/lib/credentials";
 import { DEFAULT_GEOFENCE_RADIUS_METERS, HYBRID_DEFAULT_HOME_RADIUS_METERS } from "@/lib/geofence";
+import { formatPersonName, normalizeEmail } from "@/lib/textFormat";
 
 // Postgres' default transaction timeout comfortably covers a normal admin
 // batch, but this loop's per-row work (a PIN hash at bcrypt cost 12, ~100ms
@@ -20,8 +21,9 @@ const MAX_BULK_ROWS = 50;
 const bulkCreateSchema = z.array(
   z
     .object({
-      name: z.string().min(1),
-      email: z.string().email(),
+      // Stored as "Sakthi S" / "sakthi@company.com" whatever case was typed (lib/textFormat.ts).
+      name: z.string().trim().min(1).transform(formatPersonName),
+      email: z.string().trim().email().transform(normalizeEmail),
       workMode: z.enum(["OFFICE", "WFH", "FIELD", "HYBRID"]).default("OFFICE"),
       homeLatitude: z.coerce.number().min(-90).max(90).optional(),
       homeLongitude: z.coerce.number().min(-180).max(180).optional(),
@@ -92,8 +94,9 @@ export async function POST(req: NextRequest) {
     }, { status: 400 });
   }
 
+  // Case-insensitive so older accounts stored with capitals still count as taken.
   const existingEmails = await prisma.user.findMany({
-    where: { email: { in: parsed.data.map(u => u.email) } },
+    where: { OR: parsed.data.map((u) => ({ email: { equals: u.email, mode: "insensitive" as const } })) },
     select: { email: true }
   });
 
