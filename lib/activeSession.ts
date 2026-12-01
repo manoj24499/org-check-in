@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { startOfISTDay } from "@/lib/istTime";
 import { loadShiftAssignments, shiftForDate, isOvernightShift } from "@/lib/shiftAssignment";
+import { combineDateAndShiftEndTime } from "@/lib/shiftTime";
 
 export interface ActiveCheckIn {
   id: string;
@@ -62,4 +63,47 @@ export async function findActiveCheckIn(userId: string): Promise<ActiveCheckIn |
   if (!shiftThatDay || !isOvernightShift(shiftThatDay)) return null;
 
   return yesterdaysCheckIn;
+}
+
+/**
+ * Yesterday's overnight session that was closed after midnight (the check-out is dated today) while its shift is still
+ * running, e.g. a 22:00 - 06:30 shift checked out at 00:40 (by the employee, or automatically for leaving the office).
+ * Until the shift's own end, that session is still "today's" for the employee: it is what "Check in again" reopens,
+ * not a fresh day. Returns null when nothing was checked in yesterday, today already has its own check-in, the
+ * check-out is dated yesterday (an ordinary closed day), the shift isn't overnight, or the shift has ended.
+ */
+export async function findClosedOvernightSession(
+  userId: string,
+  now: Date = new Date(),
+): Promise<{ checkIn: ActiveCheckIn; checkOut: { id: string; timestamp: Date } } | null> {
+  const today = startOfISTDay(now);
+  const yesterday = new Date(today.getTime() - 24 * 60 * 60 * 1000);
+
+  const todaysCheckIn = await prisma.attendance.findFirst({
+    where: { userId, type: "CHECK_IN", timestamp: { gte: today } },
+    select: { id: true },
+  });
+  if (todaysCheckIn) return null;
+
+  const checkIn = await prisma.attendance.findFirst({
+    where: { userId, type: "CHECK_IN", timestamp: { gte: yesterday, lt: today } },
+    orderBy: { timestamp: "desc" },
+    select: { id: true, timestamp: true },
+  });
+  if (!checkIn) return null;
+
+  const checkOut = await prisma.attendance.findFirst({
+    where: { userId, type: "CHECK_OUT", timestamp: { gt: checkIn.timestamp, gte: today } },
+    orderBy: { timestamp: "asc" },
+    select: { id: true, timestamp: true },
+  });
+  if (!checkOut) return null;
+
+  const shiftMap = await loadShiftAssignments(userId);
+  const shift = shiftForDate(shiftMap, checkIn.timestamp);
+  if (!shift || !isOvernightShift(shift)) return null;
+  const shiftEnd = combineDateAndShiftEndTime(checkIn.timestamp, shift);
+  if (!shiftEnd || now.getTime() >= shiftEnd.getTime()) return null;
+
+  return { checkIn, checkOut };
 }

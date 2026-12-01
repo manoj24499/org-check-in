@@ -9,6 +9,8 @@
 // or when the server returns `tracking: false` (e.g. employee already checked
 // out from another device), so stale entries don't accumulate.
 
+import { getRecentFix } from "@/lib/liveFix";
+
 const STORAGE_KEY = "kiosk_tracking_attendance_id";
 // The per-session secret the server returned at check-in; sent with every location upload.
 const TOKEN_STORAGE_KEY = "kiosk_tracking_token";
@@ -45,34 +47,36 @@ export const subscribeTrackingHealth = (cb: () => void) => {
 export const getTrackingHealth = () => health;
 export const getServerTrackingHealth = () => IDLE_HEALTH;
 
-function getPosition(highAccuracy: boolean): Promise<GeolocationPosition> {
+type Fix = { coords: { latitude: number; longitude: number; accuracy: number }; timestamp: number };
+
+function getPosition(highAccuracy: boolean, timeout: number, maximumAge: number): Promise<GeolocationPosition> {
   return new Promise((resolve, reject) => {
     if (!navigator.geolocation) {
       reject(new Error("Geolocation is not supported on this device."));
       return;
     }
-    navigator.geolocation.getCurrentPosition(resolve, reject, {
-      enableHighAccuracy: highAccuracy,
-      timeout: highAccuracy ? 8_000 : 5_000,
-      maximumAge: 0,
-    });
+    navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: highAccuracy, timeout, maximumAge });
   });
 }
 
-// High-accuracy GPS resolution can be slow or time out on laptops without
-// dedicated GPS hardware (they fall back to Wi-Fi/IP positioning anyway) —
-// retry once at lower accuracy rather than dropping the whole ping.
-async function getCurrentPositionWithFallback(): Promise<GeolocationPosition> {
+// A laptop without GPS positions itself from Wi-Fi and often takes longer than a few seconds, so one strict attempt
+// failed again and again and every failure flagged tracking as stopped. Order now: the live map's reading if it is
+// seconds old (My Page watches the position continuously), a precise reading, then a rougher one that may be up to
+// two minutes old and gets 15 seconds. A refused permission (code 1) fails at once: waiting won't change that.
+async function getCurrentPositionWithFallback(): Promise<Fix> {
+  const recent = getRecentFix(45_000);
+  if (recent) return { coords: { latitude: recent.latitude, longitude: recent.longitude, accuracy: recent.accuracy }, timestamp: recent.at };
   try {
-    return await getPosition(true);
-  } catch {
-    return await getPosition(false);
+    return await getPosition(true, 8_000, 0);
+  } catch (err) {
+    if (typeof err === "object" && err !== null && "code" in err && (err as GeolocationPositionError).code === 1) throw err;
+    return await getPosition(false, 15_000, 120_000);
   }
 }
 
 async function sendPing(attendanceId: string) {
   lastPingAttemptAt = Date.now();
-  let position: GeolocationPosition;
+  let position: Fix;
   try {
     position = await getCurrentPositionWithFallback();
   } catch (err) {

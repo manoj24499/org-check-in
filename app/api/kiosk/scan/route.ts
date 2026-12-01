@@ -18,6 +18,7 @@ import { verifyFace } from "@/lib/faceVerify";
 import { PayloadTooLargeError, readJsonWithLimit } from "@/lib/readJsonBody";
 import { combineDateAndShiftEndTime, computeLateness } from "@/lib/shiftTime";
 import { MAX_CHECKINS_PER_DAY, MAX_RESUMES_PER_DAY } from "@/lib/resumeLimit";
+import { findClosedOvernightSession } from "@/lib/activeSession";
 import { loadShiftAssignments, shiftForDate, type WeekdayShiftMap } from "@/lib/shiftAssignment";
 import { startOfISTDay, endOfISTDay, todayDateOnlyIST, istDateKey, parseDateOnlyKey } from "@/lib/istTime";
 import { findActiveCheckIn } from "@/lib/activeSession";
@@ -681,8 +682,19 @@ async function handlePost(req: NextRequest, ctx: AttemptContext) {
       orderBy: { timestamp: "asc" },
       select: { id: true, type: true, timestamp: true, checkInMode: true, _count: { select: { resumes: true } } },
     });
-    const checkInRow = today.find((r) => r.type === "CHECK_IN");
-    const checkOutRow = checkInRow ? today.find((r) => r.type === "CHECK_OUT" && r.timestamp > checkInRow.timestamp) : undefined;
+    let checkInRow = today.find((r) => r.type === "CHECK_IN");
+    let checkOutRow = checkInRow ? today.find((r) => r.type === "CHECK_OUT" && r.timestamp > checkInRow!.timestamp) : undefined;
+    if (!checkInRow) {
+      // An overnight shift's session closed after midnight is still today's session until the shift ends.
+      const closed = await findClosedOvernightSession(user.id, eventTime);
+      if (closed) {
+        checkInRow = await prisma.attendance.findUnique({
+          where: { id: closed.checkIn.id },
+          select: { id: true, type: true, timestamp: true, checkInMode: true, _count: { select: { resumes: true } } },
+        }) ?? undefined;
+        checkOutRow = today.find((r) => r.id === closed.checkOut.id);
+      }
+    }
     if (!checkInRow) {
       return NextResponse.json({ error: "You haven't checked in today, so there is nothing to resume." }, { status: 409 });
     }

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Circle, MapContainer, Marker, TileLayer, useMap } from "react-leaflet";
 import L from "leaflet";
+import { setLiveFix } from "@/lib/liveFix";
 import "leaflet/dist/leaflet.css";
 
 type Office = { latitude: number; longitude: number; radiusMeters: number };
@@ -68,7 +69,9 @@ export default function LiveMap({ office, active }: { office: Office | null; act
     const id = navigator.geolocation.watchPosition(
       (p) => {
         setProblem(null);
-        setFix({ latitude: p.coords.latitude, longitude: p.coords.longitude, accuracy: p.coords.accuracy });
+        const next = { latitude: p.coords.latitude, longitude: p.coords.longitude, accuracy: p.coords.accuracy };
+        setLiveFix(next);
+        setFix(next);
       },
       (err) => {
         setProblem(

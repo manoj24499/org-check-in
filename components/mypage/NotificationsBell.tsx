@@ -64,7 +64,7 @@ export default function NotificationsBell({ items: serverItems, userId }: { item
       clearInterval(id);
     };
   }, [trackingHealth.active]);
-  const stop = clock ? trackingStop(trackingHealth, clock) : null;
+  const stop = clock ? trackingStop(trackingHealth, clock, document.visibilityState === "visible") : null;
   const items: NotifItem[] = stop
     ? [
         ...serverItems,
