@@ -4,6 +4,7 @@ import { CalendarOff, Clock, UserCheck, UserPlus, Users } from "lucide-react";
 import { BTN_PRIMARY, Card, Page, PageHeader, StatCard } from "@/components/admin/ui";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { findActiveCheckIn } from "@/lib/activeSession";
 import DashboardWorkspace from "@/components/DashboardWorkspace";
 import { istDateKey, startOfISTDay, todayDateOnlyIST } from "@/lib/istTime";
 import { istGreeting } from "@/lib/greeting";
@@ -109,8 +110,37 @@ export default async function AdminDashboard() {
     if (!outsideSinceByUser.has(p.attendance.userId)) outsideSinceByUser.set(p.attendance.userId, p.pausedAt.toISOString());
   }
 
+  // An overnight shift's session started yesterday, so it isn't among today's records: without this a night worker
+  // reads "Not in yet" while working after midnight, and "Checked out" with no check-in time once done.
+  type TodayAttendance = (typeof employeesRaw)[number]["attendances"][number];
+  const overnightByUser = new Map<string, TodayAttendance>();
+  const noCheckInToday = employeesRaw.filter((e) => !e.attendances.some((a) => a.type === "CHECK_IN"));
+  if (noCheckInToday.length > 0) {
+    const today0 = startOfISTDay();
+    const yesterdayIns = await prisma.attendance.findMany({
+      where: {
+        type: "CHECK_IN",
+        userId: { in: noCheckInToday.map((e) => e.id) },
+        timestamp: { gte: new Date(today0.getTime() - 24 * 3600_000), lt: today0 },
+      },
+      orderBy: { timestamp: "desc" },
+      select: { id: true, userId: true, type: true, timestamp: true, lateMinutes: true, leaveType: true, faceVerifyStatus: true, recordedOffline: true, offlineOutsideArea: true },
+    });
+    const lastIn = new Map<string, (typeof yesterdayIns)[number]>();
+    for (const r of yesterdayIns) if (!lastIn.has(r.userId)) lastIn.set(r.userId, r);
+    await Promise.all(
+      [...lastIn.values()].map(async (r) => {
+        const emp = noCheckInToday.find((e) => e.id === r.userId);
+        // Closed after midnight today (a check-out dated today after that check-in), or still open on an overnight shift.
+        const closedToday = emp?.attendances.some((a) => a.type === "CHECK_OUT" && a.timestamp > r.timestamp);
+        const stillOpen = closedToday ? false : Boolean(await findActiveCheckIn(r.userId));
+        if (closedToday || stillOpen) overnightByUser.set(r.userId, r);
+      }),
+    );
+  }
+
   const employees = employeesRaw.map((e) => {
-    const checkIn = e.attendances.find((a) => a.type === "CHECK_IN");
+    const checkIn = e.attendances.find((a) => a.type === "CHECK_IN") ?? overnightByUser.get(e.id);
     // Only a check-out after today's check-in counts (an overnight shift closes last night's session after midnight).
     const checkOut = e.attendances.find(
       (a) => a.type === "CHECK_OUT" && (!checkIn || a.timestamp > checkIn.timestamp),

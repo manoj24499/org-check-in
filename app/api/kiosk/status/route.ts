@@ -11,7 +11,7 @@ import { computeSegmentSplit } from "@/lib/attendanceHours";
 import { haversineDistanceMeters } from "@/lib/geofence";
 import { startOfISTDay, todayDateOnlyIST } from "@/lib/istTime";
 import { loadShiftAssignments, shiftForDate } from "@/lib/shiftAssignment";
-import { findActiveCheckIn } from "@/lib/activeSession";
+import { findActiveCheckIn, findClosedOvernightSession } from "@/lib/activeSession";
 import { MAX_RESUMES_PER_DAY } from "@/lib/resumeLimit";
 import { combineDateAndShiftEndTime, computeLateness } from "@/lib/shiftTime";
 import { checkFaceVerifyHealth } from "@/lib/faceVerify";
@@ -136,6 +136,19 @@ export async function GET(req: NextRequest) {
       checkIn =
         (await prisma.attendance.findUnique({
           where: { id: active.id },
+          select: { id: true, type: true, timestamp: true, lateMinutes: true, leaveType: true, checkInMode: true },
+        })) ?? undefined;
+    }
+  }
+
+  // Closed after midnight but still inside the overnight shift: that session is the current one (so it can be reopened
+  // with "Check in again"), not a new day. Once the shift has ended this finds nothing and a fresh check-in applies.
+  if (!checkIn) {
+    const closed = await findClosedOvernightSession(user.id);
+    if (closed) {
+      checkIn =
+        (await prisma.attendance.findUnique({
+          where: { id: closed.checkIn.id },
           select: { id: true, type: true, timestamp: true, lateMinutes: true, leaveType: true, checkInMode: true },
         })) ?? undefined;
     }

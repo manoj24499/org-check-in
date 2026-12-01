@@ -17,6 +17,7 @@ import {
 } from "@/lib/locationTracker";
 import { TRACKING_STOP_TEXT, trackingStop } from "@/lib/trackingHealth";
 import { haversineDistanceMeters } from "@/lib/geofence";
+import { getRecentFix } from "@/lib/liveFix";
 
 // Leaflet needs the browser, so the map loads on the client only.
 const LiveMap = dynamic(() => import("./mypage/LiveMap"), {
@@ -57,24 +58,45 @@ const DAY_MS = 24 * 3600_000;
 /** Minutes since midnight in IST (the page shows IST times everywhere). */
 const istMinutes = (ms: number) => Math.floor((((ms + IST_MS) % DAY_MS) + DAY_MS) % DAY_MS / 60_000);
 
-function readPosition(highAccuracy: boolean): Promise<GeolocationPosition> {
+function readPosition(highAccuracy: boolean, timeout: number, maximumAge: number): Promise<GeolocationPosition> {
   return new Promise((resolve, reject) => {
     if (!navigator.geolocation) {
       reject(new Error("unsupported"));
       return;
     }
-    navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: highAccuracy, timeout: 10_000, maximumAge: 0 });
+    navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: highAccuracy, timeout, maximumAge });
   });
 }
 
-// A laptop has no GPS, so the precise attempt often times out: settle for a rougher fix unless permission was refused.
-async function getPosition(): Promise<GeolocationPosition> {
-  try {
-    return await readPosition(true);
-  } catch (err) {
-    if (typeof err === "object" && err !== null && "code" in err && (err as GeolocationPositionError).code === 1) throw err;
-    return readPosition(false);
+const geoCode = (err: unknown) => (typeof err === "object" && err !== null && "code" in err ? (err as GeolocationPositionError).code : 0);
+type Coords = { latitude: number; longitude: number; accuracy: number };
+
+/**
+ * A location for a check-in or check-out. In order: the live map's reading if it is only seconds old (instant, and
+ * what the employee is looking at); a fresh precise reading; a rougher one, which a laptop without GPS needs and may
+ * take a while to give; and one last try. Only a refused permission stops it straight away. Before, a single slow
+ * reading on a laptop failed the whole check-out, and pressing the button again worked because the device had by then
+ * found its position.
+ */
+async function getPosition(): Promise<Coords> {
+  const recent = getRecentFix(30_000);
+  if (recent) return { latitude: recent.latitude, longitude: recent.longitude, accuracy: recent.accuracy };
+  const attempts: [boolean, number, number][] = [
+    [true, 8_000, 0],
+    [false, 15_000, 60_000],
+    [false, 15_000, 120_000],
+  ];
+  let last: unknown;
+  for (const [high, timeout, maxAge] of attempts) {
+    try {
+      const p = await readPosition(high, timeout, maxAge);
+      return { latitude: p.coords.latitude, longitude: p.coords.longitude, accuracy: p.coords.accuracy };
+    } catch (err) {
+      if (geoCode(err) === 1) throw err;
+      last = err;
+    }
   }
+  throw last;
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -293,15 +315,16 @@ export default function EmployeeCheckIn({ employeeCode, firstName, requests, foo
     setBusy(true);
     let coords: { latitude: number; longitude: number; accuracy: number } | undefined;
     try {
-      const p = await getPosition();
-      coords = { latitude: p.coords.latitude, longitude: p.coords.longitude, accuracy: p.coords.accuracy };
+      coords = await getPosition();
     } catch (err) {
-      const denied = typeof err === "object" && err !== null && "code" in err && (err as GeolocationPositionError).code === 1;
+      const code = geoCode(err);
       setBusy(false);
       fail(
-        denied
+        code === 1
           ? "Location permission is required. Allow location for this site in the browser, then try again."
-          : "Unable to get your location. Turn on location services, then try again.",
+          : code === 3
+            ? "Your device is taking too long to find your location. Wait a few seconds, then try again."
+            : "Unable to get your location. Turn on location services, then try again.",
         action,
       );
       return;
@@ -478,7 +501,7 @@ export default function EmployeeCheckIn({ employeeCode, firstName, requests, foo
         </div>
 
         {isWorking && now !== null && (() => {
-          const stop = trackingStop(trackingHealth, now);
+          const stop = trackingStop(trackingHealth, now, document.visibilityState === "visible");
           if (!stop) return null;
           return (
             <div role="alert" style={{ display: "flex", alignItems: "flex-start", gap: 10, padding: "10px 14px", borderRadius: 8, fontSize: 14, background: "var(--mp-warning-muted)", color: "#7a5a07" }}>
