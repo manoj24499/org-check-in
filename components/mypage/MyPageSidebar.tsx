@@ -9,7 +9,7 @@ import ChangePinButton from "@/components/ChangePinButton";
 const LINKS = [
   { id: "today", label: "Today", anim: "hop", Icon: Home },
   { id: "insights", label: "Hours & Overtime", short: "Hours", anim: "tick", Icon: Clock },
-  { id: "workspace", label: "Calendar & Activity", short: "Calendar", anim: "flip", Icon: CalendarDays },
+  { id: "workspace", label: "Calendar & Requests", short: "Calendar", anim: "flip", Icon: CalendarDays },
   { id: "leave", label: "Leave Balances", short: "Leave", anim: "spin", Icon: ChartPie },
 ] as const;
 

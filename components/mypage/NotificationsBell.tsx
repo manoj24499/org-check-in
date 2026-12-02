@@ -6,6 +6,7 @@ import { Bell, Check, ChevronDown, Clock, Trash2, X } from "lucide-react";
 import { getServerTrackingHealth, getTrackingHealth, restartTrackingNow, subscribeTrackingHealth } from "@/lib/locationTracker";
 import { TRACKING_STOP_TEXT, trackingStop } from "@/lib/trackingHealth";
 import { TONE_STYLE, type Tone } from "./MyPageCards";
+import type { MpTabRequest } from "./MyPageTabs";
 import {
   dismissNotifications,
   getNotificationMarks,
@@ -28,8 +29,10 @@ export type NotifItem = {
   summary: string;
   details: { k: string; v: string; tone?: NotifTone }[];
   cta: string;
-  /** Which My Page tab the call-to-action opens. */
-  target: "requests" | "activity" | "tracking";
+  /** Which My Page tab the call-to-action opens ("calendar" opens `day` in Day Details). */
+  target: "requests" | "calendar" | "tracking";
+  /** IST "YYYY-MM-DD", for target "calendar". */
+  day?: string;
   sortAt: number;
 };
 
@@ -135,7 +138,7 @@ export default function NotificationsBell({ items: serverItems, userId }: { item
       return;
     }
     // The workspace tabs live in their own component: ask them to switch, then scroll there.
-    window.dispatchEvent(new CustomEvent("mp-tab", { detail: n.target === "requests" ? 2 : 1 }));
+    window.dispatchEvent(new CustomEvent<MpTabRequest>("mp-tab", { detail: { tab: n.target, day: n.day } }));
     setTimeout(() => document.getElementById("workspace")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
   }
 

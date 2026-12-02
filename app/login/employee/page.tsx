@@ -52,7 +52,10 @@ export default function EmployeeLoginPage() {
       setError(
         res.code === BROWSER_NOT_APPROVED_CODE
           ? "This account is registered to a different browser. Your admin has been told you tried to sign in here. Once they approve this browser, sign in again."
-          : "Invalid organization code, employee ID, or PIN.",
+          : res.error === "CredentialsSignin"
+            ? "Invalid organization code, employee ID, or PIN."
+            : // Anything else is the server failing, not the details being wrong — don't blame the PIN.
+              "Something went wrong on our side. Please try again in a moment.",
       );
     } else {
       // Stay busy until the portal opens (see components/AdminSignInForm.tsx); the timeout is a safety net.

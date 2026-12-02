@@ -6,8 +6,8 @@ import DobPrompt from "@/components/mypage/DobPrompt";
 import NotificationsBell, { type NotifItem } from "@/components/mypage/NotificationsBell";
 import UpcomingBirthdays, { type Birthday } from "@/components/mypage/UpcomingBirthdays";
 import { InsightsRow, LeavePanel, type InsightsData, type Tone, type UpNext } from "@/components/mypage/MyPageCards";
-import MyPageTabs, { type ActivityItem, type CalCell, type RequestItem } from "@/components/mypage/MyPageTabs";
-import { computeWorkedMs } from "@/lib/attendanceHours";
+import MyPageTabs, { type DaySummary, type RequestItem } from "@/components/mypage/MyPageTabs";
+import { computeSegmentSplit, computeWorkedMs } from "@/lib/attendanceHours";
 import { getCalendarSpecialDays, getLeaveBalances } from "@/lib/timeOff";
 import { istDateKey, istTimeOfDay } from "@/lib/istTime";
 import { istGreeting } from "@/lib/greeting";
@@ -38,7 +38,6 @@ async function safe<T>(label: string, work: Promise<T>, fallback: T): Promise<T>
 const IST = { timeZone: "Asia/Kolkata" } as const;
 const fmtTime = (d: Date) => d.toLocaleTimeString("en-IN", { ...IST, hour: "2-digit", minute: "2-digit", hour12: false });
 const fmtDay = (d: Date) => d.toLocaleDateString("en-IN", { ...IST, day: "numeric", month: "short" });
-const fmtWeekday = (d: Date) => d.toLocaleDateString("en-IN", { ...IST, weekday: "short" });
 const fmtDur = (ms: number) => {
   const m = Math.max(0, Math.round(ms / 60_000));
   return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`;
@@ -147,13 +146,15 @@ export default async function MyPage() {
   const hoursByDay = new Map<string, number>();
   const durationForCheckOut = new Map<string, number>();
   const firstInOfDay = new Map<string, (typeof records)[number]>();
-  // The last check-out of each day (keyed by the day of the check-in it closes), for the calendar.
-  const lastOutOfDay = new Map<string, Date>();
   let weeklyMs = 0;
   let open: (typeof records)[number] | null = null;
+  // Each check-in with the check-out that closed it (or none yet), for the calendar's Day Details.
+  type Rec = (typeof records)[number];
+  const sessions: { inRec: Rec | null; outRec: Rec | null }[] = [];
   const weekAgo = new Date(now.getTime() - 7 * DAY_MS);
   for (const r of chrono) {
     if (r.type === "CHECK_IN") {
+      if (open) sessions.push({ inRec: open, outRec: null });
       open = r;
       const k = istDateKey(r.timestamp);
       if (!firstInOfDay.has(k)) firstInOfDay.set(k, r);
@@ -161,13 +162,16 @@ export default async function MyPage() {
       const ms = computeWorkedMs(open.timestamp, r.timestamp, open.pauses, open.workSegments);
       durationForCheckOut.set(r.id, ms);
       const k = istDateKey(open.timestamp);
-      lastOutOfDay.set(k, r.timestamp);
       hoursByDay.set(k, (hoursByDay.get(k) ?? 0) + ms / 3600_000);
       if (r.timestamp >= weekAgo) weeklyMs += ms;
+      sessions.push({ inRec: open, outRec: r });
       open = null;
+    } else {
+      sessions.push({ inRec: null, outRec: r });
     }
   }
   if (open) {
+    sessions.push({ inRec: open, outRec: null });
     const ms = computeWorkedMs(open.timestamp, now, open.pauses, open.workSegments);
     const k = istDateKey(open.timestamp);
     hoursByDay.set(k, (hoursByDay.get(k) ?? 0) + ms / 3600_000);
@@ -207,43 +211,36 @@ export default async function MyPage() {
     avgStart = `${String(Math.floor(avg / 60)).padStart(2, "0")}:${String(Math.round(avg % 60)).padStart(2, "0")}`;
   }
 
-  const year = Number(todayKey.slice(0, 4));
   const monthIdx = Number(todayKey.slice(5, 7)) - 1;
-  const daysInMonth = new Date(Date.UTC(year, monthIdx + 1, 0)).getUTCDate();
-  const firstDow = (new Date(Date.UTC(year, monthIdx, 1)).getUTCDay() + 6) % 7;
 
-  const cells: CalCell[] = Array.from({ length: firstDow }, () => ({ n: "", tag: "", kind: "blank" as const }));
-  let leaveInMonth = 0;
-  for (let d = 1; d <= daysInMonth; d++) {
-    const key = `${todayKey.slice(0, 8)}${String(d).padStart(2, "0")}`;
-    const dow = (keyToDate(key).getUTCDay() + 6) % 7;
-    const special = specialDays[key];
-    const rec = firstInOfDay.get(key);
-    if (special?.kind === "leave") leaveInMonth++;
-    let cell: CalCell;
-    const out = lastOutOfDay.get(key);
-    // "09:05 – 18:10", or "09:05 –" while the day is still open.
-    const span = rec ? `${fmtTime(rec.timestamp)} –${out ? ` ${fmtTime(out)}` : ""}` : "";
-    if (key === todayKey) cell = { n: String(d), tag: rec ? span : "Today", kind: "today" };
-    else if (rec) cell = { n: String(d), tag: span, kind: (rec.lateMinutes ?? 0) > 0 ? "late" : "present" };
-    else if (special?.kind === "leave") cell = { n: String(d), tag: "Leave", kind: "leave" };
-    else if (special?.kind === "holiday") cell = { n: String(d), tag: special.label, kind: "holiday" };
-    else if (dow >= 5) cell = { n: String(d), tag: "Off", kind: "off" };
-    else cell = { n: String(d), tag: key < todayKey ? "–" : "", kind: "none" };
-    cells.push(cell);
-  }
-
-  // ---- activity ----
-  const activity: ActivityItem[] = records.slice(0, 8).map((r) => {
-    const k = istDateKey(r.timestamp);
-    const when = k === todayKey ? fmtTime(r.timestamp) : `${fmtWeekday(r.timestamp)} ${fmtTime(r.timestamp)}`;
-    if (r.type === "CHECK_IN") {
-      const late = r.lateMinutes ?? 0;
-      return { when, title: "Checked In", detail: r.method === "PIN" ? "Face Verified" : r.method, badge: late > 0 ? `Late ${late}m` : "On Time", tone: late > 0 ? "wait" : "ok" };
+  // ---- calendar: one summary per worked day, every month (the calendar pages through them in the browser) ----
+  const days: Record<string, DaySummary> = {};
+  for (const s of sessions) {
+    if (!s.inRec) continue;
+    const key = istDateKey(s.inRec.timestamp);
+    const end = s.outRec?.timestamp ?? now;
+    const worked = s.outRec ? (durationForCheckOut.get(s.outRec.id) ?? 0) : computeWorkedMs(s.inRec.timestamp, now, s.inRec.pauses, s.inRec.workSegments);
+    const split = s.inRec.workSegments.length ? computeSegmentSplit(s.inRec.timestamp, end, s.inRec.workSegments, s.inRec.pauses) : null;
+    const day = (days[key] ??= {
+      firstIn: fmtTime(s.inRec.timestamp),
+      lastOut: null,
+      late: s.inRec.lateMinutes ?? 0,
+      halfDay: s.inRec.leaveType === "HALF_DAY",
+      workedMs: 0, officeMs: 0, fieldMs: 0, homeMs: 0,
+      open: false,
+      sessions: [],
+    });
+    day.lastOut = s.outRec ? fmtTime(s.outRec.timestamp) : null;
+    day.open = !s.outRec;
+    day.workedMs += worked;
+    if (split) {
+      day.officeMs += split.officeMs;
+      day.fieldMs += split.fieldMs;
+      day.homeMs += split.homeMs;
     }
-    const ms = durationForCheckOut.get(r.id);
-    return { when, title: ms !== undefined ? `Checked Out · ${fmtDur(ms)} Worked` : "Checked Out", detail: r.method === "PIN" ? "Face Verified" : r.method, badge: "Complete", tone: "ok" };
-  });
+    day.sessions.push({ in: fmtTime(s.inRec.timestamp), out: s.outRec ? fmtTime(s.outRec.timestamp) : null, workedMs: worked });
+  }
+  const firstDayKey = chrono.length ? istDateKey(chrono[0]!.timestamp) : todayKey;
 
   // ---- requests ----
   type Req = RequestItem & { at: number };
@@ -375,8 +372,9 @@ export default async function MyPage() {
         ...(r.lateMinutes ? [{ k: "Late By", v: `${r.lateMinutes} min`, tone }] : []),
         { k: "Counted As", v: half ? "Half Day" : "Permission", tone },
       ],
-      cta: "See History",
-      target: "activity",
+      cta: "See This Day",
+      target: "calendar",
+      day: istDateKey(r.timestamp),
       sortAt: r.timestamp.getTime(),
     });
   }
@@ -466,25 +464,27 @@ export default async function MyPage() {
 
       <InsightsRow d={insights} />
 
+      {/* Calendar / Requests, with the clicked day's details beside it. */}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 24, alignItems: "flex-start" }}>
         <MyPageTabs
           data={{
-            monthLabel: `${["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][monthIdx]} ${year}`,
-            counts: { present: onTimeDays, late: lateDays, leave: leaveInMonth },
-            cells,
-            activity,
+            todayKey,
+            firstDayKey,
+            days,
+            special: specialDays,
+            // Office / field / WFH split only means something for employees who move between them.
+            showSplit: me?.workMode === "HYBRID" || me?.workMode === "FIELD",
             requests: requests.map((r) => ({ id: r.id, kind: r.kind, canCancel: r.canCancel, letter: r.letter, title: r.title, sub: r.sub, status: r.status, tone: r.tone })),
           }}
         />
-        <aside style={{ flex: "1 1 320px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
-          <LeavePanel
-            rings={balances.map((b) => ({ name: LEAVE_LABEL[b.type] ?? b.type, used: b.used, quota: b.quota, color: LEAVE_COLOR[b.type] ?? "#1a1512" }))}
-            pendingLeave={pendingLeave ? `${fmtDateOnly(pendingLeave.startDate)}${pendingLeave.days > 1 ? `–${fmtDateOnly(pendingLeave.endDate)}` : ""} · ${LEAVE_LABEL[pendingLeave.type] ?? pendingLeave.type}` : null}
-            permissionsApproved={permissions.filter((p) => p.approvalStatus === "APPROVED" && p.startTime >= monthStart).length}
-            overtimePending={overtime.filter((o) => o.status === "PENDING").length}
-          />
-        </aside>
       </div>
+
+      <LeavePanel
+        rings={balances.map((b) => ({ name: LEAVE_LABEL[b.type] ?? b.type, used: b.used, quota: b.quota, color: LEAVE_COLOR[b.type] ?? "#1a1512" }))}
+        pendingLeave={pendingLeave ? `${fmtDateOnly(pendingLeave.startDate)}${pendingLeave.days > 1 ? `–${fmtDateOnly(pendingLeave.endDate)}` : ""} · ${LEAVE_LABEL[pendingLeave.type] ?? pendingLeave.type}` : null}
+        permissionsApproved={permissions.filter((p) => p.approvalStatus === "APPROVED" && p.startTime >= monthStart).length}
+        overtimePending={overtime.filter((o) => o.status === "PENDING").length}
+      />
     </>
   );
 }

@@ -550,7 +550,7 @@ export default function EmployeeCheckIn({ employeeCode, firstName, requests, foo
                   <span className="sub">You&apos;ve completed today&apos;s attendance.</span>
                 </div>
               ) : (
-                <LiveMap office={mapOffice} active={!flipped} />
+                <LiveMap office={mapOffice} focus={office} active={!flipped} />
               )}
             </div>
             <div style={{ ...FACE, transform: "rotateY(180deg)", visibility: flipped ? "visible" : "hidden", transition: "visibility 0s linear .35s" }}>
