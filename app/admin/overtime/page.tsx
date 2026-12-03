@@ -6,6 +6,8 @@ import OvertimeHistoryList from "@/components/OvertimeHistoryList";
 import OvertimeStatusPanel from "@/components/OvertimeStatusPanel";
 import { Page, PageHeader, StatCard } from "@/components/admin/ui";
 
+export const metadata = { title: "Overtime" };
+
 export const dynamic = "force-dynamic";
 
 /** Two panels side by side, same sizing convention as the Leave page's

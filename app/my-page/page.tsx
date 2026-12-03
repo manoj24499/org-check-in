@@ -12,6 +12,8 @@ import { getCalendarSpecialDays, getLeaveBalances } from "@/lib/timeOff";
 import { istDateKey, istTimeOfDay } from "@/lib/istTime";
 import { istGreeting } from "@/lib/greeting";
 
+export const metadata = { title: "My Page" };
+
 export const dynamic = "force-dynamic";
 
 const WORK_MODE_LABEL: Record<string, string> = { OFFICE: "Office", WFH: "WFH", FIELD: "Field", HYBRID: "Hybrid" };

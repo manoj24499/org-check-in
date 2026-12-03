@@ -5,6 +5,8 @@ import { prisma } from "@/lib/prisma";
 import ManualEntriesWorkspace, { type ManualEntryRow } from "@/components/ManualEntriesWorkspace";
 import { Page, PageHeader, StatCard } from "@/components/admin/ui";
 
+export const metadata = { title: "Manual entries" };
+
 export const dynamic = "force-dynamic";
 
 const HISTORY_LIMIT = 300;

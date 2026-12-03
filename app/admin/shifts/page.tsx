@@ -3,6 +3,8 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import ShiftTable from "@/components/ShiftTable";
 
+export const metadata = { title: "Shifts" };
+
 export const dynamic = "force-dynamic";
 
 // Shifts apply to every workMode (see the query below) — lateness

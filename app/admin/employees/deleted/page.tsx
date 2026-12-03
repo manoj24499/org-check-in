@@ -5,6 +5,8 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Page, PageHeader } from "@/components/admin/ui";
 
+export const metadata = { title: "Deleted employees" };
+
 export const dynamic = "force-dynamic";
 
 const WORK_MODE_LABEL: Record<string, string> = {

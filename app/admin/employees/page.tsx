@@ -9,6 +9,8 @@ import EmployeeTable from "@/components/EmployeeTable";
 import { EMPLOYEES_PAGE_SIZE } from "@/lib/pagination";
 import { trialState, TRIAL_EMPLOYEE_LIMIT } from "@/lib/trial";
 
+export const metadata = { title: "Employees" };
+
 export const dynamic = "force-dynamic";
 
 export default async function EmployeesPage() {

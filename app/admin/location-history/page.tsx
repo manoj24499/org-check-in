@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma";
 import LocationHistoryPanel from "@/components/LocationHistoryPanel";
 import { Page, PageHeader } from "@/components/admin/ui";
 
+export const metadata = { title: "Location history" };
+
 export const dynamic = "force-dynamic";
 
 /**

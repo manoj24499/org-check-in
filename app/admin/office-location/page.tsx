@@ -6,6 +6,8 @@ import WfhLocationTable from "@/components/WfhLocationTable";
 import FieldLocationTable from "@/components/FieldLocationTable";
 import { Page, PageHeader } from "@/components/admin/ui";
 
+export const metadata = { title: "Office location" };
+
 export const dynamic = "force-dynamic";
 
 export default async function OfficeLocationPage() {

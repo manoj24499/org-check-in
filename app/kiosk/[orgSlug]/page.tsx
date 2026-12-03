@@ -1,5 +1,7 @@
 import KioskClient from "../KioskClient";
 
+export const metadata = { title: "Kiosk" };
+
 // A specific organization's physical kiosk URL, e.g. /kiosk/acme-corp —
 // bookmarked once on that device (see Organization.slug's schema comment).
 // Every request this page's client makes carries orgSlug along so the

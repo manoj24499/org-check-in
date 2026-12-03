@@ -6,6 +6,8 @@ import { istDateKey } from "@/lib/istTime";
 import { Page, PageHeader } from "@/components/admin/ui";
 import LeaveBalancesTable, { type BalanceRow } from "@/components/LeaveBalancesTable";
 
+export const metadata = { title: "Leave balances" };
+
 export const dynamic = "force-dynamic";
 
 const TYPES = ["CASUAL", "SICK", "EARNED"] as const;

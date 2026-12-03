@@ -12,7 +12,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Employee Check-In",
+  title: { default: "Inzivo", template: "%s | Inzivo" },
   description: "Internal employee check-in / check-out system",
   applicationName: "Inzivo",
 };

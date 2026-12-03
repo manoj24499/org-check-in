@@ -5,6 +5,8 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Avatar, CARD, EmptyState, Page, PageHeader, Pill, StatCard } from "@/components/admin/ui";
 
+export const metadata = { title: "Meetings" };
+
 export const dynamic = "force-dynamic";
 
 const dayTime = new Intl.DateTimeFormat("en-IN", {

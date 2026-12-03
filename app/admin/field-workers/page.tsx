@@ -5,6 +5,8 @@ import FieldWorkersPanel from "@/components/FieldWorkersPanel";
 import FieldExportDialog from "@/components/FieldExportDialog";
 import { Page, PageHeader } from "@/components/admin/ui";
 
+export const metadata = { title: "Field workers" };
+
 export const dynamic = "force-dynamic";
 
 export default async function FieldWorkersPage() {

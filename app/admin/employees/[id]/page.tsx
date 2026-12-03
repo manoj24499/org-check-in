@@ -12,6 +12,8 @@ import { RecentActivityList } from "@/components/RecentActivityList";
 import { ArrowLeft, AlertTriangle } from "lucide-react";
 import { Avatar, CARD, Page, Pill } from "@/components/admin/ui";
 
+export const metadata = { title: "Employee" };
+
 export const dynamic = "force-dynamic";
 
 // Must match lib/employeeCleanup.ts's RETENTION_DAYS — duplicated here as a

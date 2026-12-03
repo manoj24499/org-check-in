@@ -8,6 +8,8 @@ import HolidayManager from "@/components/HolidayManager";
 import { istDateKey } from "@/lib/istTime";
 import { BTN_SECONDARY, Page, PageHeader, StatCard } from "@/components/admin/ui";
 
+export const metadata = { title: "Leave requests" };
+
 export const dynamic = "force-dynamic";
 
 export default async function LeavePage() {

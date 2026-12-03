@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma";
 import KioskDevicesPanel from "@/components/KioskDevicesPanel";
 import { Page, PageHeader } from "@/components/admin/ui";
 
+export const metadata = { title: "Kiosk devices" };
+
 export const dynamic = "force-dynamic";
 
 // Kept out of the component body: the page is re-rendered per request, so reading the clock here is fine.

@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma";
 import SupportTicketList from "@/components/SupportTicketList";
 import { Page, PageHeader } from "@/components/admin/ui";
 
+export const metadata = { title: "Support" };
+
 export const dynamic = "force-dynamic";
 
 /** Employee-submitted "something's wrong" reports from the mobile app's

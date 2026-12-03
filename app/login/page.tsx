@@ -2,6 +2,8 @@ import Link from "next/link";
 import { User, ShieldCheck, ArrowLeft, ArrowRight } from "lucide-react";
 import AuthSplit from "@/components/AuthSplit";
 
+export const metadata = { title: "Sign in" };
+
 const OPTIONS = [
   { href: "/login/employee", icon: User, title: "Employee", text: "Your own attendance and history" },
   { href: "/login/admin", icon: ShieldCheck, title: "Admin", text: "Manage employees and the workspace" },

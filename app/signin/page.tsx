@@ -2,6 +2,8 @@ import AuthSplit from "@/components/AuthSplit";
 import AdminSignInForm from "@/components/AdminSignInForm";
 import { safeCallbackUrl } from "@/lib/safeCallbackUrl";
 
+export const metadata = { title: "Sign in" };
+
 export default async function SignInPage({
   searchParams,
 }: {

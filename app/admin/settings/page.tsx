@@ -15,6 +15,8 @@ import { listApiKeys } from "@/lib/partnerApi/apiKey";
 import { Page, PageHeader } from "@/components/admin/ui";
 import { trialState } from "@/lib/trial";
 
+export const metadata = { title: "Settings" };
+
 export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {

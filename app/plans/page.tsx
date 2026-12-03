@@ -11,6 +11,8 @@ import { PAID_PLANS } from "@/lib/billing/plans";
 import { MARKETING_SITE_URL } from "@/lib/marketingSiteUrl";
 import PlanChangeForm from "./PlanChangeForm";
 
+export const metadata = { title: "Plans" };
+
 const PLAN_IDS = PAID_PLANS.map((p) => p.id);
 
 function sanitizePlan(raw: string | undefined): string {

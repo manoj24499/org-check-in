@@ -3,6 +3,8 @@ import { auth } from "@/lib/auth";
 import ChangeAdminPasswordForm from "@/components/ChangeAdminPasswordForm";
 import { Card, Page, PageHeader } from "@/components/admin/ui";
 
+export const metadata = { title: "Account" };
+
 export const dynamic = "force-dynamic";
 
 export default async function AdminAccountPage() {

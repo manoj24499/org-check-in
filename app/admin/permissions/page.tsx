@@ -5,6 +5,8 @@ import { prisma } from "@/lib/prisma";
 import PermissionsWorkspace, { type PermissionEntry } from "@/components/PermissionsWorkspace";
 import { Page, PageHeader, StatCard } from "@/components/admin/ui";
 
+export const metadata = { title: "Permissions" };
+
 export const dynamic = "force-dynamic";
 
 // Newest-first cap so the page stays fast for an org with years of history;

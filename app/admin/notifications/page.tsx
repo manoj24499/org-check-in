@@ -4,6 +4,8 @@ import NotificationsList from "@/components/NotificationsList";
 import { auth } from "@/lib/auth";
 import { getAdminNotifications, pruneOldDismissals } from "@/lib/adminNotifications";
 
+export const metadata = { title: "Notifications" };
+
 export const dynamic = "force-dynamic";
 
 /** Every alert the dashboard shows, in one place, each with a delete button. */
