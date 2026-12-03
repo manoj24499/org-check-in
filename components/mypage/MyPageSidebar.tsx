@@ -18,35 +18,54 @@ export default function MyPageSidebar({ name, initials, employeeCode }: { name: 
   // While a click is scrolling the page, the scroll watcher must not move the highlight (it would flicker through
   // every section on the way).
   const locked = useRef(false);
+  const unlockTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Highlights the section nearest the top of the screen while the page scrolls.
+  // Highlights the section you're reading: the last one whose top has passed a line 35% down the screen. A section
+  // at the very end of the page (Leave Balances) can never scroll that high, so once the page is scrolled to the
+  // bottom the last section wins instead.
   useEffect(() => {
-    const els = LINKS.map((l) => document.getElementById(l.id)).filter((e): e is HTMLElement => Boolean(e));
-    if (els.length === 0 || typeof IntersectionObserver === "undefined") return;
-    const visible = new Map<string, number>();
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) {
-          if (e.isIntersecting) visible.set(e.target.id, e.boundingClientRect.top);
-          else visible.delete(e.target.id);
-        }
-        if (visible.size === 0 || locked.current) return;
-        const top = [...visible.entries()].sort((a, b) => Math.abs(a[1]) - Math.abs(b[1]))[0]![0];
-        setActive(top);
-      },
-      { rootMargin: "-10% 0px -55% 0px", threshold: [0, 0.2] },
-    );
-    els.forEach((el) => io.observe(el));
-    return () => io.disconnect();
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      if (locked.current) return;
+      const present = LINKS.map((l) => ({ id: l.id, el: document.getElementById(l.id) })).filter((x): x is { id: (typeof LINKS)[number]["id"]; el: HTMLElement } => Boolean(x.el));
+      if (present.length === 0) return;
+      const line = window.innerHeight * 0.35;
+      let current: string = present[0]!.id;
+      for (const { id, el } of present) if (el.getBoundingClientRect().top <= line) current = id;
+      const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+      if (atBottom && window.scrollY > 0) current = present[present.length - 1]!.id;
+      setActive(current);
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
   }, []);
 
   // A button that scrolls, not an `#anchor` link: nothing here should ever navigate or reload the page.
   function go(id: string) {
     setActive(id);
     locked.current = true;
-    setTimeout(() => {
-      locked.current = false;
-    }, 1000);
+    if (unlockTimer.current) clearTimeout(unlockTimer.current);
+    // Release once the smooth scroll has stopped (no scroll event for 150 ms). The clicked section stays highlighted
+    // until the person scrolls again, even where the page couldn't scroll it all the way to the top.
+    const release = () => {
+      if (unlockTimer.current) clearTimeout(unlockTimer.current);
+      unlockTimer.current = setTimeout(() => {
+        window.removeEventListener("scroll", release);
+        locked.current = false;
+      }, 150);
+    };
+    window.addEventListener("scroll", release, { passive: true });
+    release();
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 

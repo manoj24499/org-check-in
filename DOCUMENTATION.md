@@ -3,7 +3,7 @@
 > Purpose of this file: anyone opening this folder should know **what this project does, what it is built with,
 > how every part works, and where to look when something breaks**.
 >
-> Last updated: 28 Nov 2026 (covers commits up to merge `350304c`, 26 Nov 2026). Companion mobile app docs: [`../checkin-native/DOCUMENTATION.md`](../checkin-native/DOCUMENTATION.md).
+> Last updated: 3 Dec 2026 (covers commits up to merge `5dd0dfa`, 3 Dec 2026). Companion mobile app docs: [`../checkin-native/DOCUMENTATION.md`](../checkin-native/DOCUMENTATION.md).
 > **What changed and when:** see [`changelog/CHANGELOG.md`](changelog/CHANGELOG.md) — one file, a section per date (newest at the bottom), with the commits and the sections updated here.
 > Read [§ 1](#1-note-on-older-docs) first.
 
@@ -74,7 +74,7 @@ shifts & lateness, push notifications, email (activation, reset, trial), CSV/Exc
 
 | Area | Technology |
 |---|---|
-| Framework | **Next.js 16.4.1** (App Router) + **React 19.2** + TypeScript |
+| Framework | **Next.js 16.4.6** (security update from 16.4.1 on 2 Dec; App Router) + **React 19.2** + TypeScript |
 | Styling | Tailwind CSS 4, `lucide-react` icons, `react-confetti` |
 | Database | **PostgreSQL** (Supabase pooler per code comments) via **Prisma 7.9** + `@prisma/adapter-pg` + `pg` |
 | Auth (web) | **NextAuth v5 beta** (Credentials providers `admin-login`, `employee-login`), JWT sessions |
@@ -115,7 +115,7 @@ org-check-in/
 │  ├─ billing/          plans, quote, gateway, fake adapter, provision, plan change, cleanup
 │  └─ partnerApi/       API keys, auth, responses, attendance records
 ├─ prisma/              schema.prisma, migrations/, seed.ts
-├─ scripts/             find-face-duplicate.mjs, fix-overnight-checkout-daykeys.sql
+├─ scripts/             find-face-duplicate.mjs, fix-overnight-checkout-daykeys.sql, normalize-names-emails.ts, set-seed-admin-password.cjs
 ├─ types/next-auth.d.ts Session/JWT type extensions
 ├─ middleware.ts        Redirects non-admins from /admin, non-employees from /my-page
 ├─ instrumentation.ts   Boot env check + daily cleanup interval
@@ -267,7 +267,22 @@ cleanup timing is not guaranteed.
 Important details:
 - `middleware.ts` (Node runtime) only protects **pages** `/admin/*` (ADMIN) and `/my-page/*` (EMPLOYEE). **API routes check auth themselves.**
 - Admin APIs return **401** for any auth failure (never 403); records from another org return **404**.
-- **Tab security**: `components/TabSecurity.tsx` signs out a tab without `sessionStorage.tab_auth` → opening admin in a **new tab logs you out (by design)**.
+- **Tab security** (`components/TabSecurity.tsx`, relaxed on 3 Dec in `084c9d5`): a tab without `sessionStorage.tab_auth`
+  is still trusted if this browser had a signed-in tab in the last **12 hours** (localStorage **`tab_auth_at`**,
+  `TRUST_WINDOW_MS`, renewed on every page load). Only after 12 h of no use does a new tab sign you out. `tab_auth_at`
+  is not cleared on sign-out (the session cookie is, so that is harmless).
+- **Web browser binding for employees** (since 1 Dec, `aba4121`, `lib/browserBinding.ts`): the employee login page keeps
+  a random id in localStorage **`checkin_browser_id`** and sends it as `browserId`. After a correct PIN, the first
+  browser is registered (`User.boundBrowserId/Label/At`); a different browser is refused with code
+  `browser_not_approved` and saved as pending (`pendingBrowser*`). Employee sees: "This account is registered to a
+  different browser. Your admin has been told you tried to sign in here. Once they approve this browser, sign in
+  again." Admin gets a `NEW_BROWSER` alert and approves / resets on the employee page; the NextAuth `jwt` callback then
+  drops the old browser's session within ~30 s (`CACHE_MS`). No id (localStorage blocked, old session) → let through.
+  Private window / other profile / cleared site data = a new browser. Mobile app not affected (it has device binding).
+- **Emails are matched ignoring case** (since 1 Dec): admin login, password reset, activation resend and duplicate checks.
+  New names are stored as "Mary-Jane O'Brien" style and emails lowercased (`lib/textFormat.ts`).
+- **Employee login messages** (since 2 Dec): wrong code / ID / PIN → "Invalid organization code, employee ID, or PIN.";
+  anything else → "Something went wrong on our side. Please try again in a moment."
 - **Device binding** (`lib/deviceBinding.ts`): first phone (`X-App-Device-Id`) an employee signs in on is bound; other phones get `DEVICE_MISMATCH` (403 on login, **401 on refresh**). Admin approves/resets on the employee page (also bumps `tokenVersion` → signs the employee out).
 - **`tokenVersion` bump** (PIN change, device approve/reset, PIN reset) = all mobile tokens of that user invalid.
 - **Admin password change / reset signs out every admin session** of that user: `User.passwordChangedAt` is set, and the
@@ -325,13 +340,22 @@ Full error table: § 11.1.
 - **Accuracy gate**: pings with accuracy > 150 m are stored but **ignored for decisions**.
 - **FIELD**: 3-ping streak switches FIELD ↔ OFFICE segment automatically.
 - **HYBRID**: arrival switches segment; departure only sends a "Heading home?" push; transit > 45 min sends a prompt.
-- **Auto-pause**: confirmed outside geofence → `pauseWarningAt` + push "You've left your work area"; after 10 min → `AttendancePause`; back inside → resume.
+- **Auto-pause**: confirmed outside geofence → `pauseWarningAt` + push "You've left your work area"; after **5 min**
+  (`GRACE_PERIOD_MS` in `lib/pauseReplay.ts`, was 10 min until 30 Nov) → `AttendancePause`; back inside → resume.
+- **OFFICE work mode: automatic check-out on leaving** (since 30 Nov, `5a8efe1`): 3 reliable pings in a row outside the
+  office → CHECK_OUT (method AUTO, time = first of the 3 pings) instead of warn-then-pause, unless a timed permission
+  (PENDING or APPROVED) covers that moment. `lib/autoCheckout.ts` `checkOutForLeavingOffice()` closes pauses,
+  segments and overtime in one transaction, logs `AttendanceEvent` `AUTO_CHECKOUT` with trigger **`LEFT_AREA`**, and
+  sends the push "You were checked out". The ping reply is `{ tracking: false, reason: "LEFT_AREA" }`; My Page shows
+  "You were checked out automatically because you left the office area without a permission…". The employee can use
+  "Check in again" (gap = break). If the check-out fails, the old warn-then-pause flow is used silently.
+  **The mobile app ignores `reason`** (stops tracking without saying why). Other modes still warn-then-pause.
 - Admin "Live" = ping within **3 minutes** (`LIVE_THRESHOLD_MS` in `components/DashboardWorkspace.tsx`).
 
 ### 10.3 Work modes
 | Mode | Geofence | Notes |
 |---|---|---|
-| OFFICE | office (`OfficeLocation`) | lateness enforced |
+| OFFICE | office (`OfficeLocation`) | lateness enforced; since 30 Nov **checked out automatically** on leaving the office without a permission (§ 10.2) |
 | WFH | home (or 2nd home, nearer); office if `checkInMode=OFFICE` | |
 | FIELD | none (office only when choosing Office) | segments FIELD/OFFICE, distance, visits, assigned places, reimbursement, odometer |
 | HYBRID | office or home (server decides) | segments OFFICE/HOME/TRANSIT, transit not counted as work; see `HYBRID_API_CONTRACT.md` |
@@ -377,6 +401,12 @@ Added in commit `1f683e0`. An employee who already checked out today can reopen 
 - `CheckInAttempt.reasonCode` for rejected resumes = `RESUME_REJECTED`. Race: "Your check-out changed. Reload the page…" (409).
 - **Where it's used:** web My Page (`components/EmployeeCheckIn.tsx`, "Check in again" button). **The mobile app does not
   support RESUME yet** (it ignores `canResume`).
+- **Night shifts after midnight** (since 1 Dec, `17a4bc1`): a night shift (e.g. 22:00–06:30) checked out after midnight
+  still counts as "today's" session until the shift ends — "Check in again" reopens it and `GET /api/kiosk/status`
+  shows it (`lib/activeSession.ts` `findClosedOvernightSession()`). The admin dashboard also shows yesterday's
+  check-in for such employees instead of "Not in yet". Only kiosk scan / status use this rule.
+- **Admin dashboard "Resumed" tag** (since 30 Nov, `8352a1f`): indigo "Resumed" / "Resumed ×N" pill under the check-in
+  time (counts today's `AttendancePause` rows with `isBreak: true`).
 
 ### 10.8 Kiosk devices (pairing a fixed office PC)
 Added in commit `b3510a9`. Problem it solves: a desktop PC without GPS reports a location from its IP/Wi-Fi (often far off),
@@ -415,7 +445,7 @@ but **only for the employee's own code** (another code → 400). Attempts are lo
 
 **Field workers: automatic Office / Field (added 28 Nov 2026, `EmployeeCheckIn.tsx`, client only).**
 - **Before check-in:** the card watches the browser location (`watchPosition`) and picks **Office** when the reading
-  is inside the office radius (`distance ≤ radiusMeters`, strict — the 300 m accuracy tolerance of § 10.10 is *not*
+  is inside the office radius (`distance ≤ radiusMeters`, strict — the accuracy tolerance of § 10.10 is *not*
   used here) and **Field** otherwise. A line under the toggle says why ("You're at the office, so Office is picked."
   / "You're away from the office, so Field is picked."). Tapping the toggle by hand stops the automatic pick for that
   page load ("You picked this yourself."). The office circle is now always drawn on the map for FIELD employees.
@@ -437,12 +467,30 @@ but **only for the employee's own code** (another code → 400). Attempts are lo
   before. A laptop's rough Wi-Fi location can land outside a small radius → Field is picked; checking in as Field
   still works and the server moves the session to Office once pings are inside.
 
+**Getting the location on My Page** (since 1 Dec, `17a4bc1`): check-in / check-out first reuses the live map's last
+reading if ≤ 30 s old (`lib/liveFix.ts` `getRecentFix`), else precise (8 s) → rough (15 s, ≤ 60 s old) → rough (15 s,
+≤ 120 s old). Only a refused permission stops at once. Timeout text: "Your device is taking too long to find your
+location. Wait a few seconds, then try again." Tracking pings reuse the map's reading if ≤ 45 s old.
+
+**"Tracking stopped" warning** (since 30 Nov, `8352a1f`; tuned 1 Dec): while checked in, a yellow box on the check-in
+card ("Tracking stopped." + reason + **Restart**) and a bell item ("Restart tracking"). Reasons (`TRACKING_STOP_TEXT`
+in `lib/trackingHealth.ts`): permission off, no location, server unreachable, or nothing sent for **6 min**
+(`TRACKING_STALE_MS`). A problem must last **3 min** (`TRACKING_PROBLEM_GRACE_MS`) before it shows, except a refused
+permission; a hidden tab never flags. Worked out in the browser only (`lib/locationTracker.ts` `subscribeTrackingHealth`,
+`getTrackingHealth`, `restartTrackingNow`) — admins see nothing new from it. When the server ends tracking
+(`tracking:false`), the tracker fires a `tracking-ended` browser event and the card refreshes and explains why.
+
+**Live map framing** (since 2 Dec, `42a4818`): the map opens on the office area (radius × 2.6, min 60 m), within
+3 km shows you + the area (max zoom 17), farther away centres on you. WFH staff also open on the org's office area (`focus` prop).
+
 ### 10.10 Location accuracy tolerance (browser check-ins)
-`/api/kiosk/scan` now accepts an optional `accuracy` (metres). If accuracy ≤ **300 m** (`IMPRECISE_LOCATION_M`), a
-reading that *could* be inside (distance − accuracy ≤ radius) is accepted. If accuracy > 300 m and it might be inside,
+`/api/kiosk/scan` now accepts an optional `accuracy` (metres). If accuracy ≤ **100 m** (`IMPRECISE_LOCATION_M`; was
+300 m until 30 Nov, `5a8efe1`), a reading that *could* be inside (distance − accuracy ≤ radius) is accepted. If
+accuracy > 100 m and it might be inside,
 the user gets 409 "Your device could only locate you to within about N m… Turn on Wi-Fi and location services…"
 (`reasonCode` `LOCATION_IMPRECISE`). Old clients that don't send accuracy are held to the exact reading. The same
-300 m tolerance applies to anonymous `/api/kiosk/status` lookups (`?accuracy=`).
+kind of tolerance applies to anonymous `/api/kiosk/status` lookups (`?accuracy=`) — **but that route still uses 300 m**
+(hard-coded), so the status hint and the real check-in can disagree for readings between 100 and 300 m.
 
 ### 10.11 Date of birth & upcoming birthdays (added 26 Nov, `0324fe7` / `9fbfed8`)
 - Column `User.dateOfBirth` (`DATE`). Shown to colleagues as **day and month only** — the year never leaves the server.
@@ -516,7 +564,7 @@ Applies to the mobile app and My Page alike. To unblock someone, delete their `e
 | 409 | outside the permitted office area / home / both | geofence |
 | 409 | already checked in / check in first / already checked out | day rules or race |
 | 400 | End km can't be less than start km | odometer |
-| 409 | Your device could only locate you to within about N m… | browser accuracy > 300 m (`LOCATION_IMPRECISE`) |
+| 409 | Your device could only locate you to within about N m… | browser accuracy > 100 m (`LOCATION_IMPRECISE`; 300 m before 30 Nov) |
 | 400 | Resume work isn't available offline. | RESUME sent offline |
 | 409 | haven't checked in today / still checked in / limit of 6 check-ins / shift has ended / check-out changed | RESUME rules (`RESUME_REJECTED`) |
 | 400 | Invalid request. | web session tried another employee's code |
@@ -601,7 +649,7 @@ All under `app/api/admin/`, auth `requireAdmin()` → 401 if not admin; other-or
 | Kiosk devices | `kiosk-devices` (POST `{name}` → `{id, code, expiresInMinutes:15}`; 400 at 20 devices), `kiosk-devices/[id]` (DELETE → token revoked; 404) — see § 10.8 |
 | Admins / keys / settings | `admins` (GET/POST), `api-keys` (GET/POST), `api-keys/[id]` (DELETE = revoke), `billing-email` (PUT), `settings` (GET/PUT), `office-location` (GET/PUT) |
 | Sidebar & alerts | `badge-counts` (GET, cached 5 s / face health 15 s per instance, `?fresh` skips), `notifications` (DELETE = dismiss for **all admins**) |
-| Employees | `employees` (GET paged/search, POST create → returns PIN once), `employees/bulk` (POST ≤ 50, all-or-nothing), `employees/[id]` (GET, PATCH actions: `regenerate-pin`, `generate-reset-code`, `set-active`, `set-date-of-birth` (since 26 Nov; `dateOfBirth` "YYYY-MM-DD" or null), `update-wfh-location`, `update-hybrid-location`, `clear-wfh-location`, `set-field-mode`, `set-face-verification`, `set-face-verification-exempt`, `approve-device`, `reset-device`), `employees/deleted/[id]/[kind]` (CSV archive) |
+| Employees | `employees` (GET paged/search, POST create → returns PIN once), `employees/bulk` (POST ≤ 50, all-or-nothing), `employees/[id]` (GET, PATCH actions: `regenerate-pin`, `generate-reset-code`, `set-active`, `set-date-of-birth` (since 26 Nov; `dateOfBirth` "YYYY-MM-DD" or null), `update-wfh-location`, `update-hybrid-location`, `clear-wfh-location`, `set-field-mode`, `set-face-verification`, `set-face-verification-exempt`, `approve-device`, `reset-device`, and since 1 Dec: **`update-details`** (`name` 1–120 / `email` ≤ 254, lowercased; 400 "Nothing to update.", 409 "Email already in use." across all orgs), **`approve-browser`** (400 "No browser is waiting for approval."), **`reset-browser`**), `employees/deleted/[id]/[kind]` (CSV archive). Create / bulk / admins now format names and lowercase emails; duplicate checks ignore case |
 | Employee detail | `[id]/attendance`, `[id]/assigned-places` (FIELD only; GET/PUT ≤ 40/day, push on new places), `[id]/field-visit-days`, `[id]/leave-today` (POST/DELETE, push), `[id]/manual-entry`, `[id]/profile-photo`, `[id]/reimbursement`, `[id]/shift-schedule`, `[id]/visited-places` (route, stops, geocoding) |
 | Attendance & exports | `attendance/[id]` (PATCH time only, same IST day), `attendance/export` (CSV), `leave-requests/export` (CSV), `field-workers/export` (Excel, ≤ 31 days, geocoding only ≤ 3 days) |
 | Request queues (push on decision) | `leave-requests` (+`[id]`), `overtime-requests/[id]` (+photo), `timed-permissions` (+`[id]`), `manual-entry-requests/[id]`, `support` (+`[id]`, +photo), `field-visits/[id]/photo` |
@@ -622,8 +670,10 @@ Errors: 400 zod, 403 trial limit, 409 duplicates/already-reviewed, 413 large pho
 | `attendance/[id]` PATCH | 400 "Only the time can be changed, not the day.", plus check-in/check-out order errors |
 | `field-workers/export` | 404 "No matching field workers."; 400 range > 31 days or start after end |
 | `places-nearby` | 400 when the map window is too large |
-| `notifications` DELETE | body `{key}` or `{keys}` (≤ 200); 400 for permission requests (they must be approved/rejected instead). Dismissible key prefixes: `tracking`, `face`, `facesvc`, `outside`, `still`, `phone`, **`pin`** (since 26 Nov), `meeting`, `support` |
-| Notification kinds (`lib/adminNotifications.ts`) | Order: PERMISSION_REQUEST, **PIN_FAILURES** (new), SUPPORT, OUTSIDE_AREA, TRACKING_STOPPED, NEW_PHONE, PHONE_STILL, MEETING, FACE_SERVICE, FACE_MISSED |
+| `notifications` DELETE | body `{key}` or `{keys}` (≤ 200); 400 for permission requests (they must be approved/rejected instead). Dismissible key prefixes: `tracking`, `face`, `facesvc`, `outside`, `still`, `phone`, **`pin`** (since 26 Nov), **`leavecancel`** (30 Nov), **`browser`** (1 Dec), `meeting`, `support` |
+| Notification kinds (`lib/adminNotifications.ts`) | Order: PERMISSION_REQUEST, PIN_FAILURES, **LEAVE_CANCELLED** (30 Nov), SUPPORT, OUTSIDE_AREA, TRACKING_STOPPED, NEW_PHONE, **NEW_BROWSER** (1 Dec, same rank as NEW_PHONE), PHONE_STILL, MEETING, FACE_SERVICE, FACE_MISSED |
+| `LEAVE_CANCELLED` | "Approved leave cancelled" (amber "Leave cancelled" chip): status CANCELLED, was reviewed, not marked by admin, `cancelledAt` within 7 days, user active; max 100. Key `leavecancel:<requestId>`. Only `PATCH /api/mobile/me/leave-requests/[id]` sets `cancelledAt` — older cancellations never alert |
+| `NEW_BROWSER` | "Web sign-in from a different browser" (Monitor icon): active employee with a pending browser in the last 14 days. Key `browser:<userId>:<minute>`. Approve on the employee page |
 
 ---
 
@@ -704,14 +754,19 @@ webhook / `GET /api/plan-change/status` polling (`/plans/complete`, every 2.5 s)
 | `/activate`, `/forgot-password`, `/reset-password` | Account email flows |
 | `/plans`, `/plans/complete`, `/signup/dev-pay` | Plans & billing (dev-pay = fake checkout) |
 | `/kiosk`, `/kiosk/[orgSlug]`, `/kiosk/status/[id]` | Web kiosk (`KioskClient.tsx`): employee code → status lookup → camera selfie → PIN → scan. **Kiosk tracks location (60 s pings) only for WFH employees checking in from home.** Form auto-clears after 30 s idle |
-| `/my-page` | Employee portal (redesigned in `b3510a9`, styles in `app/my-page/mypage.css`): **check in / out / "Check in again" (resume) from the browser** (`EmployeeCheckIn`), attendance calendar & stats, leave/permission request buttons, sidebar & tabs (`components/mypage/*`). **Since 26 Nov:** the check-in card shows a **live map** and flips to the camera when a photo is needed; **Request Overtime** button; request buttons and **Upcoming birthdays** sit inside the check-in card; a blocking **date-of-birth popup** until DOB is saved (§ 10.11); sidebar links Today / Hours & overtime / Calendar & activity / Leave balances |
+| `/my-page` | Employee portal (redesigned in `b3510a9`, styles in `app/my-page/mypage.css`): **check in / out / "Check in again" (resume) from the browser** (`EmployeeCheckIn`), attendance calendar & stats, leave/permission request buttons, sidebar & tabs (`components/mypage/*`). **Since 26 Nov:** the check-in card shows a **live map** and flips to the camera when a photo is needed; **Request Overtime** button; request buttons and **Upcoming birthdays** sit inside the check-in card; a blocking **date-of-birth popup** until DOB is saved (§ 10.11). **Since 30 Nov:** "Tracking stopped" box + Restart (§ 10.9); header chip shows Office / Field for a checked-in field worker. **Since 1 Dec:** labels in Title Case ("Check In", "Check Out", "Tracking On", "Sign Out"…), names formatted. **Since 2 Dec:** tabs **Calendar / Requests** (Activity tab removed); calendar has ‹ / › months (back to first attendance, 12 months ahead), "Today" link, clickable days with times; **Day Details** panel (badge, Check In, Check Out / "In Progress", Late By, Total Worked / Worked So Far, **Where You Worked** Office / Field / WFH bar for FIELD & HYBRID, Sessions when > 1); Leave Balances full width below; sidebar links Today / Hours & overtime / **Calendar & Requests** / Leave balances; bell late item → "See This Day". The page sends every worked day of the employee's history to the browser (could get large for long-serving staff) |
 | `/admin/account` | Change own admin password (`ChangeAdminPasswordForm`) |
 | `/admin/kiosk-devices` | Create / remove paired kiosk PCs, shows the pairing code once (`KioskDevicesPanel`) |
 | `/admin/dashboard` | `DashboardWorkspace` tabs: **status** (current status table, mark leave, badges for face skipped / offline / outside, CSV export), **map** (everyone live), **calendar** (pick an employee). Since commit `f25b4b6` the separate "pending permissions", "missed face checks" and "silent field workers" cards and the face-service banner are **no longer shown** — those alerts are only in `/admin/notifications` |
-| `/admin/employees`, `/admin/employees/[id]`, `/admin/employees/deleted` | Employee management (employee page has a "Date of birth" card since 26 Nov) |
+| `/admin/employees`, `/admin/employees/[id]`, `/admin/employees/deleted` | Employee management (employee page has a "Date of birth" card since 26 Nov; **"Edit details"** button and **"Registered browser"** card with Approve / Reset since 1 Dec) |
 | `/admin/field-workers`, `/admin/location-history` | Field routes/visits/assign places; Hybrid/WFH route history |
 | `/admin/leave`, `/admin/leave-balances`, `/admin/permissions`, `/admin/overtime`, `/admin/meetings`, `/admin/manual-entries` | Requests |
 | `/admin/shifts`, `/admin/office-location`, `/admin/settings`, `/admin/notifications`, `/admin/support` | Config & inbox |
+**Browser tab titles** (since 3 Dec, `084c9d5`): `app/layout.tsx` uses the template **"%s | Inzivo"** (default "Inzivo",
+was "Employee Check-In"); every page sets `export const metadata = { title: "…" }` (e.g. "Dashboard | Inzivo",
+"My Page | Inzivo"). Client-component pages get their title from a small `layout.tsx` (`app/login/employee/layout.tsx`
+"Employee sign in", `app/register/layout.tsx` "Register"). New page = add a `metadata` title too.
+
 Errors in pages: `app/error.tsx` (logs `[app/error.tsx]`; in production shows **"Reference: <digest>"** — search that digest in the server log to find the real error), `app/global-error.tsx`.
 
 ---
@@ -742,7 +797,7 @@ All in `components/` (88 files as of 26 Nov). Paths below are relative to that f
 | `useSyncedState.ts` | state that resets when server props change | – | see 15.0 |
 | `AdminTour.tsx` | First-run guided tour of the sidebar | – | localStorage **`admin_tour_done`**; auto-starts 900 ms after first dashboard visit; Esc / → / ← keys; targets `[data-tour="nav-<href>"]` |
 | `AdminSignInForm.tsx` | Admin email/password form (`/signin`, `/login/admin`) | `signIn("admin-login")` | Sets sessionStorage **`tab_auth`**; 20 s safety timeout; one combined error message for bad password / not activated / trial ended — check server for the real cause |
-| `TabSecurity.tsx` | Signs out a tab with no `tab_auth` | `signOut()` → `/login/admin` or `/login/employee` (by current path) | **Main cause of "random logout"**: new/duplicated tab or pasted URL. Every sign-in path must set `tab_auth` |
+| `TabSecurity.tsx` | Signs out a tab with no `tab_auth` **unless** this browser had a signed-in tab in the last 12 h (localStorage `tab_auth_at`, since 3 Dec) | `signOut()` → `/login/admin` or `/login/employee` (by current path) | Was the main cause of "random logout" (new/duplicated tab, pasted URL); now only after 12 h unused. Every sign-in path must still set `tab_auth` |
 | `SignInPreloaderHost.tsx` + `AdminPreloader.tsx` / `EmployeePreloader.tsx` (+ `admin-preloader.css`, `employee-preloader.css`) | Full-screen screen after a successful sign-in (added 26 Nov). Host is in `app/layout.tsx`; turned on by `showSignInPreloader()` from `AdminSignInForm` / employee login page (`lib/signInPreloader.ts`) | min **5 s**, fade 450 ms, hard stop 30 s | If a sign-in "hangs" on this screen for 30 s, the destination page never opened — check the redirect / server log |
 | `Providers.tsx` | NextAuth SessionProvider | – | – |
 | `AuthFields.tsx`, `AuthSplit.tsx`, `AuthShell.tsx` | Form fields; split sign-in layout; card layout for forgot/reset password | – | presentational |
@@ -768,7 +823,8 @@ All in `components/` (88 files as of 26 Nov). Paths below are relative to that f
 | `EmployeeTable.tsx` | Paged, searchable list | `GET /api/admin/employees?page&pageSize&q&mode` | search debounce 300 ms; "Couldn't load employees. Try again." |
 | `AddEmployeeForm.tsx` | Create employee (mode, home location, shift, optional face photo) | `POST /api/admin/employees` | **PIN shown once**; copy needs HTTPS/localhost |
 | `BulkAddEmployeeForm.tsx` | CSV import | `POST /api/admin/employees/bulk` | CSV only (`.xlsx` rejected with a hint), max **1 MB**; result CSV with PINs matched **by row order** |
-| `EmployeeActions.tsx` | Regenerate PIN, reset code, activate/deactivate, face on/off/exempt, approve/clear device | `PATCH /api/admin/employees/{id}` `{action}` | **Never checks the result** — a failed action just refreshes |
+| `EditEmployeeDetailsButton.tsx` (1 Dec) | "Edit details" dialog: name + email ("The employee code and PIN stay the same.") | `PATCH …/{id}` `update-details` | client checks "Name is required." / "Enter a valid email address."; 409 duplicate email |
+| `EmployeeActions.tsx` | Regenerate PIN, reset code, activate/deactivate, face on/off/exempt, approve/clear device; since 1 Dec **Registered browser** card (Approve / Reset) | `PATCH /api/admin/employees/{id}` `{action}` | **Never checks the result** — a failed action just refreshes |
 | `ManualEntryButton.tsx` | Admin manual entry (7 days back) | `POST …/{id}/manual-entry` | – |
 | `ManualEntriesWorkspace.tsx` | Employees' manual-entry requests | `PATCH /api/admin/manual-entry-requests/{id}` | – |
 | `ShiftScheduleEditor.tsx` | One employee's week (0 = Sunday) | `PUT …/{id}/shift-schedule` | – |
@@ -833,7 +889,7 @@ check-out stays on its check-in day). Shows segments (TRANSIT not counted), paus
 | `EmployeeCheckIn.tsx` card flip | When a photo is needed the card turns from map to camera; buttons become "Take photo & check in / check out"; "Back to map" turns it back | – | camera only starts on the camera side |
 | `mypage/DobPrompt.tsx` | Blocking "When's your birthday?" popup (added 26 Nov) | `POST /api/mobile/me/date-of-birth` | no close button; errors shown in the popup ("Network error. Please try again." / server message / "Something went wrong (error N)…") |
 | `mypage/UpcomingBirthdays.tsx` | Next 3 birthdays in the org (day + month) inside the check-in card | data from `app/my-page/page.tsx` | – |
-| `mypage/MyPageSidebar.tsx`, `MyPageTabs.tsx`, `MyPageCards.tsx` | Sidebar (Today / Hours & overtime / Calendar & activity / Leave balances, short labels when collapsed, change PIN, sign-out → `/login/employee`), Calendar/Activity/Requests tabs (weeks start Monday), insight & leave cards | – | styles `app/my-page/mypage.css` (`--mp-*` vars) |
+| `mypage/MyPageSidebar.tsx`, `MyPageTabs.tsx`, `MyPageCards.tsx` | Sidebar (Today / Hours & overtime / Calendar & Requests / Leave balances, short labels when collapsed, change PIN, sign-out → `/login/employee`), **Calendar / Requests** tabs since 2 Dec (weeks start Monday; month navigation; `DayDetail` + `Stat` components; helpers `shiftMonth`, `buildCells`, `dayTitle`; browser event `mp-tab` carries `{ tab, day }`), insight & leave cards | – | styles `app/my-page/mypage.css` (`--mp-*` vars) |
 | `ChangePinButton.tsx` | Employee PIN change | `POST /api/my-page/change-pin` | signs out mobile sessions |
 
 ---
@@ -850,14 +906,14 @@ check-out stays on its check-in day). Shows segments (TRANSIT not counted), paus
 | Kiosk | `KioskDevice` (org, name, `pairingCodeHash` + `pairingExpiresAt` until paired, `tokenHash` unique once paired, `pairedAt`, `lastUsedAt`; cascades on org delete) |
 | Resume | `AttendanceResume` (one row per "Resume work": the undone check-out's time/photo/odometer/face + the resume's photo/face/location; indexed by `attendanceId` and `(userId, resumedAt)`); `AttendancePause.isBreak` = gap between check-out and resume |
 | Security | `PinFailure` (added 26 Nov: one wrong PIN for a real employee — org, user, code, `source` WEB/MOBILE/KIOSK, `outcome` WRONG_PIN/LOCKED, IP; no relations, pruned after 14 days; indexed by `(organizationId, createdAt)` and `(userId, createdAt)`) |
-| Tenant/users | `Organization` (slug, status, plan, trial), `User` (admins & employees; PIN/password hashes, `passwordChangedAt`, `dateOfBirth` (DATE, since 26 Nov), `tokenVersion`, device binding, work mode, home/home2, face flags, `active`/`deactivatedAt`), `UserToken` (activation/reset) |
+| Tenant/users | `Organization` (slug, status, plan, trial), `User` (admins & employees; PIN/password hashes, `passwordChangedAt`, `dateOfBirth` (DATE, since 26 Nov), `tokenVersion`, device binding, **browser binding** (`boundBrowserId/Label/At`, `pendingBrowserId/Label/At`, since 1 Dec), work mode, home/home2, face flags, `active`/`deactivatedAt`), `UserToken` (activation/reset) |
 | Auth infra | `RateLimitBucket`, `RefreshToken`, `PaymentEvent` |
 | Diagnostics | `CheckInAttempt` (every scan attempt), `AttendanceEvent` (auto-checkout, manual entry, push sent) |
 | Billing | `SignupCheckout`, `PlanChangeCheckout`, `OrganizationApiKey` |
 | Shifts | `Shift`, `ShiftAssignment` (user × weekday), `ShiftReminder` |
 | Attendance | `Attendance` (one row per CHECK_IN/CHECK_OUT, unique user+type+dayKey; photo, lateness, face, offline, odometer, tracking token), `AttendancePause`, `TimedPermission`, `OvertimeRequest`, `WorkSegment`, `ManualEntryRequest` |
 | Field/location | `LocationPing` (`isTrail`), `FieldVisit` (`clientId` unique), `AssignedPlace`, `PlaceNameCache`, `OfficeLocation` (one per org; none = no geofence) |
-| Settings/leave/misc | `AppSettings` (one per org), `PublicHoliday`, `TimeOffRequest`, `Reimbursement`, `SupportTicket`, `PushToken`, `Meeting`, `DismissedNotification`, `DeletedEmployeeArchive` |
+| Settings/leave/misc | `AppSettings` (one per org), `PublicHoliday`, `TimeOffRequest` (`cancelledAt` since 30 Nov), `Reimbursement`, `SupportTicket`, `PushToken`, `Meeting`, `DismissedNotification`, `DeletedEmployeeArchive` |
 
 ### Enums
 `Role` ADMIN/EMPLOYEE · `OrgStatus` ACTIVE/SUSPENDED · `AttendanceType` CHECK_IN/CHECK_OUT · `AttendanceMethod` QR(legacy)/PIN/AUTO/MANUAL ·
@@ -866,11 +922,13 @@ check-out stays on its check-in day). Shows segments (TRANSIT not counted), paus
 `AssignedPlaceStatus` PENDING/VISITED/SKIPPED · `WorkSegmentStartMethod` CHECKIN/AUTO/MANUAL · billing statuses.
 
 ### Migrations
-48 migrations in `prisma/migrations/` from `20260902_init` to `20261128000000_pin_failures` (organizations, billing, partner API,
+50 migrations in `prisma/migrations/` from `20260902_init` to `20261202000000_browser_binding` (organizations, billing, partner API,
 offline check-in, tracking token, hybrid, check-in attempt log, attendance events, second home, device binding, meetings,
 then: `20261121000000_password_changed_at`, `20261123000000_kiosk_devices`, `20261125000000_attendance_resume`,
 `20261126000000_multiple_resumes` (drops the one-resume-per-day unique index), `20261127000000_user_date_of_birth`
-(adds `User.dateOfBirth`), `20261128000000_pin_failures` (creates `PinFailure`)). History with dates: [`changelog/CHANGELOG.md`](changelog/CHANGELOG.md).
+(adds `User.dateOfBirth`), `20261128000000_pin_failures` (creates `PinFailure`), `20261201000000_leave_cancelled_at`
+(adds `TimeOffRequest.cancelledAt`, commit `8352a1f`), `20261202000000_browser_binding` (6 browser columns on `User`,
+commit `aba4121`)). History with dates: [`changelog/CHANGELOG.md`](changelog/CHANGELOG.md).
 ⚠ **Apply new migrations to every database** (`npx prisma migrate deploy`) before deploying code that uses them.
 Note: two migrations share timestamp `20261021000000`.
 
@@ -888,11 +946,15 @@ Note: two migrations share timestamp `20261021000000`.
 | `organization.ts`, `orgSlug.ts`, `settings.ts`, `trial.ts`, `trialWatch.ts`, `isProduction.ts`, `appUrl.ts`, `marketingSiteUrl.ts` | Org & config |
 | `email.ts`, `emailTemplates.ts`, `emailAssets.ts` (generated) | Email |
 | `faceVerify.ts` | Face service client (verify, embed, delete, health) — fails open |
-| `istTime.ts`, `shiftTime.ts`, `shiftAssignment.ts`, `activeSession.ts`, `attendanceHours.ts` | Time, shifts, worked hours |
-| `autoCheckout.ts`, `shiftReminders.ts`, `trackingWatch.ts`, `stationaryWatch.ts`, `employeeCleanup.ts` | Background jobs |
+| `istTime.ts`, `shiftTime.ts`, `shiftAssignment.ts`, `activeSession.ts`, `attendanceHours.ts` | Time, shifts, worked hours. `activeSession.ts` `findClosedOvernightSession()` (1 Dec) = night session checked out after midnight, before shift end |
+| `autoCheckout.ts`, `shiftReminders.ts`, `trackingWatch.ts`, `stationaryWatch.ts`, `employeeCleanup.ts` | Background jobs. `autoCheckout.ts` `checkOutForLeavingOffice()` (30 Nov) = OFFICE employee left the area (§ 10.2) |
+| `browserBinding.ts` (1 Dec) | Employee web browser binding: `checkBrowser`, `cleanBrowserId` (16–100 chars, letters/digits/hyphens), `browserLabel` ("Chrome on Windows"), `isEmployeeBrowserSessionStale` (30 s cache), `forgetBoundBrowser`, `BROWSER_NOT_APPROVED_CODE` |
+| `textFormat.ts` (1 Dec) | `formatPersonName`, `normalizeEmail` |
+| `liveFix.ts` (1 Dec) | Shares the live map's latest browser reading (`setLiveFix`, `getRecentFix(maxAgeMs)`) |
+| `trackingHealth.ts` (30 Nov) | `trackingStop()`, `TRACKING_STOP_TEXT`, `TRACKING_STALE_MS` 6 min, `TRACKING_PROBLEM_GRACE_MS` 3 min |
 | `meetings.ts`, `offlineCheckIn.ts`, `pauseReplay.ts`, `manualEntry.ts`, `timeOff.ts`, `attendanceEvents.ts` | Attendance rules |
-| `geofence.ts`, `geofenceTarget.ts`, `hybridSegments.ts`, `locationClustering.ts`, `locationTracker.ts` (browser kiosk) | Location |
-| `adminNotifications.ts`, `adminCounts.ts` | Admin alerts (computed live) & badges. Since 26 Nov includes `PIN_FAILURES` (reads `PinFailure`, last 30 min, up to 2000 rows) |
+| `geofence.ts`, `geofenceTarget.ts`, `hybridSegments.ts`, `locationClustering.ts`, `locationTracker.ts` (browser kiosk & My Page; tracking-health store and `tracking-ended` event since 30 Nov) | Location |
+| `adminNotifications.ts`, `adminCounts.ts` | Admin alerts (computed live) & badges. Since 26 Nov includes `PIN_FAILURES` (reads `PinFailure`, last 30 min, up to 2000 rows); `LEAVE_CANCELLED` (30 Nov), `NEW_BROWSER` (1 Dec) — § 12 |
 | `pushNotifications.ts` | Expo push (never throws, logs `PUSH_SENT`) |
 | `geocoding.ts`, `placeSearch.ts`, `routing.ts`, `nearbyPlaces.ts`, `assignedPlaces.ts`, `placeOrder.ts`, `visitedPlaces.ts`, `mapLinks.ts` | Places & routing |
 | `photoUpload.ts`, `csv.ts`, `bulkEmployeeCsv.ts`, `pagination.ts`, `greeting.ts` | Misc |
@@ -912,6 +974,7 @@ Note: two migrations share timestamp `20261021000000`.
 |---|---|
 | `node scripts/find-face-duplicate.mjs <photo.jpg> [EMPxxx]` | Find which enrolled employee a photo matches (suspected duplicate enrollment). Needs `DATABASE_URL` + reachable `FACE_VERIFY_URL`. Read-only |
 | `scripts/fix-overnight-checkout-daykeys.sql` | One-time repair for overnight-shift check-outs saved under the wrong `dayKey`. Run step 1 (preview) first; step 2 (update) is commented out |
+| `npx tsx --env-file=.env scripts/normalize-names-emails.ts` (1 Dec) | Tidies every user's name ("Mary-Jane O'Brien") and lowercases emails. **Dry run by default**; add `--apply` to write. Skips and lists emails whose lowercase form already belongs to another account (fix those by hand) |
 | `node scripts/set-seed-admin-password.cjs` | Sets the password of `SEED_ADMIN_EMAIL` to `SEED_ADMIN_PASSWORD` from `.env` (seed only creates the admin once). Writes directly to the DB in `DATABASE_URL` — careful which DB it points at |
 
 ### 17b. Design system (`design-system/`)
@@ -1009,7 +1072,15 @@ The diagrams, feature overview and portfolio decks are older snapshots and may d
 | Partner API | 120 req/min per org | `lib/partnerApi/withAuth.ts` |
 | DB pool | 5 per process | `lib/prisma.ts` |
 | Check-ins per day (resume) | 6 (= 5 resumes) | `lib/resumeLimit.ts` |
-| Browser location tolerance | accuracy ≤ 300 m accepted | `kiosk/scan`, `kiosk/status` |
+| Browser location tolerance | accuracy ≤ **100 m** accepted at check-in (`IMPRECISE_LOCATION_M`, was 300 m until 30 Nov); `kiosk/status` still 300 m | `kiosk/scan`, `kiosk/status` |
+| Grace outside the work area before pause | **5 min** (was 10 until 30 Nov) | `lib/pauseReplay.ts` `GRACE_PERIOD_MS` |
+| OFFICE auto check-out on leaving | 3 reliable pings in a row outside, no permission | `kiosk/location`, `lib/autoCheckout.ts` |
+| "Tracking stopped" (My Page) | no ping for 6 min; problem must last 3 min | `lib/trackingHealth.ts` |
+| My Page location reuse | map reading ≤ 30 s (check-in) / ≤ 45 s (pings); timeouts 8 s precise, 15 s rough | `components/EmployeeCheckIn.tsx`, `lib/locationTracker.ts`, `lib/liveFix.ts` |
+| Browser binding cache | 30 s | `lib/browserBinding.ts` `CACHE_MS` |
+| Tab trust window | 12 h (sliding) | `components/TabSecurity.tsx` `TRUST_WINDOW_MS` |
+| Leave-cancelled / new-browser alerts | last 7 days / last 14 days | `lib/adminNotifications.ts` |
+| My Page calendar range | first attendance month → 12 months ahead | `components/mypage/MyPageTabs.tsx` |
 | Kiosk pairing code | 8 chars, 15 min; max 20 devices / org | `lib/kioskDevice.ts`, admin route |
 | Activation link / password reset link | 72 h / 60 min | `api/register`, `api/password-reset/request` |
 | Paid checkout hold | 45 min | `api/signup/checkout`, `lib/billing/planChange.ts` |
@@ -1073,7 +1144,17 @@ Request headers from the mobile app (`X-App-Version`, `X-App-Device`, `X-App-Pla
 | Offline check-in rejected | `OFFLINE_*` codes | `AppSettings.offlineCheckInEnabled`, `lib/offlineCheckIn.ts` |
 | Timed permission had no effect | not APPROVED by admin | `/admin/permissions` |
 | Can't add employee (403) | trial limit (5) | `lib/trial.ts`, `/plans` |
-| Admin logged out when opening new tab | `TabSecurity` (by design) | `components/TabSecurity.tsx` |
+| Admin / employee logged out when opening a new tab | `TabSecurity`: since 3 Dec only if this browser had no signed-in tab for 12 h (or localStorage is blocked / cleared) | `components/TabSecurity.tsx`, localStorage `tab_auth_at` |
+| Employee web login: "This account is registered to a different browser…" | browser binding (since 1 Dec) — new browser, private window or cleared site data | admin → employee page → **Registered browser** → Approve / Reset; `User.pendingBrowser*`; `NEW_BROWSER` alert |
+| Employee signed out of My Page right after admin approved / reset a browser | expected: old browser's session dropped within ~30 s | `lib/browserBinding.ts`, `lib/auth.config.ts` |
+| "Something went wrong on our side…" on employee login | not a PIN problem — server error (DB down, missing migration e.g. browser columns) | server log; `npx prisma migrate deploy` |
+| OFFICE employee checked out by itself in the middle of the day | left the office area (3 pings outside) without a permission (since 30 Nov) | `AttendanceEvent` `AUTO_CHECKOUT` trigger `LEFT_AREA`; § 10.2; employee uses "Check in again" |
+| My Page "Tracking stopped." box | permission off, no GPS fix, server unreachable or nothing sent for 6 min | § 10.9, `lib/trackingHealth.ts`; press Restart; keep tab open & screen awake |
+| "Your device is taking too long to find your location…" | no location within the retries (8 s + 15 s + 15 s) | turn on location / Wi-Fi; `components/EmployeeCheckIn.tsx` `getPosition()` |
+| Admin got no "Approved leave cancelled" alert | leave cancelled before 30 Nov (no `cancelledAt`), or cancelled some other way than `PATCH me/leave-requests/[id]` | `TimeOffRequest.cancelledAt`, `lib/adminNotifications.ts` |
+| Night-shift employee shows "Not in yet" / can't "Check in again" after midnight | fixed 1 Dec for kiosk scan/status + dashboard; mobile API routes not covered | `lib/activeSession.ts` `findClosedOvernightSession()` |
+| Edit details → 409 "Email already in use." | email exists in **any** organization (case ignored) | `PATCH …/employees/[id]` `update-details` |
+| Fresh `npm run dev` fails on Windows after 2 Dec | Next.js 16.4.6's native SWC file (`@next/swc-win32-x64-msvc`) blocked by Windows **Smart App Control**; falls back to WASM and Turbopack won't run | keep an already-running dev server; wait until Windows trusts the file or ask IT about Smart App Control; check `.next/dev/logs/next-development.log` |
 | Badges/notifications not updating instantly | per-instance cache 5–15 s | `badge-counts` route |
 | Route planning straight lines | ORS key missing / ORS down | `lib/routing.ts` |
 | Admin map blank | tile CDNs blocked by network / CSP | `next.config.ts` CSP `img-src` |
@@ -1082,7 +1163,7 @@ Request headers from the mobile app (`X-App-Version`, `X-App-Device`, `X-App-Pla
 | Deleted employee data needed | archive CSV | `/admin/employees/deleted` |
 | Office kiosk PC says "outside the office area" | desktop has no GPS; location from IP/Wi-Fi | pair it: `/admin/kiosk-devices` (§ 10.8); check `localStorage.kiosk_device_token` on the kiosk |
 | Paired kiosk stopped working as "at office" | device removed by admin / token lost (browser data cleared) | `KioskDevice` row, re-pair with a new code |
-| "Your device could only locate you to within about N m" | browser accuracy > 300 m | user turns on Wi-Fi/location; or pair the kiosk |
+| "Your device could only locate you to within about N m" | browser accuracy > 100 m (300 m before 30 Nov) — laptops hit this more now | user turns on Wi-Fi/location; or pair the kiosk |
 | "Check in again" / resume refused | offline, limit of 6 check-ins, shift ended, not checked out | § 10.7, `lib/resumeLimit.ts`, `CheckInAttempt` `RESUME_REJECTED` |
 | Resume not offered at all | `AttendanceResume` migration not applied | server log `[status] resume lookup failed`; run `prisma migrate deploy` |
 | Worked hours lower after a resume | the gap is a break (`AttendancePause.isBreak`) | expected |
@@ -1135,3 +1216,22 @@ Request headers from the mobile app (`X-App-Version`, `X-App-Device`, `X-App-Pla
 - (26 Nov) The DOB and PIN-failure migrations are dated 27 / 28 Nov although committed on 26 Nov (harmless).
 - (26 Nov) Date of birth is asked only on web My Page; the mobile app has no screen for it.
 - (26 Nov) The sign-in preloader adds a fixed minimum of 5 s to every web sign-in.
+- (30 Nov) The **mobile app ignores `reason: "LEFT_AREA"`** — an OFFICE employee checked out for leaving the office
+  only learns it from the push, and the app has no "Check in again".
+- (30 Nov) Just *applying* for a timed permission (still PENDING) protects an OFFICE employee from the leave-area check-out.
+- (30 Nov) Accuracy tolerance is 100 m in `kiosk/scan` but still a hard-coded 300 m in `kiosk/status`.
+- (30 Nov) Commit `5a8efe1` also changed things its message doesn't mention: 300 → 100 m tolerance, `needsDateOfBirth` in `GET /api/mobile/me`.
+- (1 Dec) Commit `17a4bc1` "birthday date added and multiple checkins" contains **no birthday code** (night shifts,
+  location retries, tracking-warning timing). The overnight rule is only in kiosk scan/status, not the mobile routes.
+- (1 Dec) Browser binding: a browser with no id (localStorage blocked, sessions from before 1 Dec) is let through; a
+  private window or cleared site data counts as a new browser (admin must approve again).
+- (1 Dec) `User.email` is unique **case-sensitively** in the DB but matched case-insensitively in code — run
+  `scripts/normalize-names-emails.ts` (dry run first) to find accounts that differ only by case.
+- (1 Dec) Changing an employee's email via "Edit details" doesn't notify them or sign out sessions.
+- (1 Dec) My Page Title Case relabelling is partial (e.g. "time outside your area is excluded" stayed lowercase).
+- (2 Dec) The Activity tab is gone; its info (punch times, late badges) now lives in the calendar Day Details.
+- (2 Dec) My Page sends every worked day of the employee's history to the browser — may get heavy for long-serving staff.
+- (2 Dec) After pulling Next.js 16.4.6 run `npm install`; on the Windows dev PC Smart App Control can block the new SWC
+  binary, so a freshly started `next dev` fails (§ 21).
+- (3 Dec) Commit `084c9d5` "calander update" is about **tab titles and TabSecurity**, not the calendar.
+- (3 Dec) `tab_auth_at` (12 h tab trust) is never cleared on sign-out; harmless because the session cookie is cleared.
