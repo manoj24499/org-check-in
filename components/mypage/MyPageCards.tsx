@@ -48,7 +48,7 @@ export function InsightsRow({ d }: { d: InsightsData }) {
     <section id="insights" aria-label="Insights" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 16 }}>
       <div className="card rise" style={{ animationDelay: ".2s", padding: 24, display: "flex", flexDirection: "column", gap: 24 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <h3 style={{ margin: 0, fontSize: 18, lineHeight: "24px", fontWeight: 600 }}>This month</h3>
+          <h3 style={{ margin: 0, fontSize: 18, lineHeight: "24px", fontWeight: 600 }}>This Month</h3>
           <span className="sub">{d.monthRange}</span>
         </div>
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 24 }}>
@@ -63,14 +63,14 @@ export function InsightsRow({ d }: { d: InsightsData }) {
             </svg>
             <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
               <span style={{ fontSize: 24, lineHeight: "28px", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{d.onTimePct}%</span>
-              <span className="sub" style={{ lineHeight: "16px" }}>on time</span>
+              <span className="sub" style={{ lineHeight: "16px" }}>On Time</span>
             </div>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 14, width: "100%", borderTop: "1px solid var(--mp-border)", paddingTop: 20 }}>
             {[
-              { c: "#2e6f52", a: d.onTimeLine, b: "On time" },
-              { c: "#ef6c00", a: `${d.hours7.toFixed(1)}h of ${d.hoursTarget}h`, b: "Last 7 days" },
-              { c: "#1a1512", a: d.leaveLine, b: "Leave used this year" },
+              { c: "#2e6f52", a: d.onTimeLine, b: "On Time" },
+              { c: "#ef6c00", a: `${d.hours7.toFixed(1)}h of ${d.hoursTarget}h`, b: "Last 7 Days" },
+              { c: "#1a1512", a: d.leaveLine, b: "Leave Used This Year" },
             ].map((row) => (
               <div key={row.b} style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <span style={{ width: 10, height: 10, borderRadius: 999, background: row.c, flexShrink: 0 }} />
@@ -86,8 +86,8 @@ export function InsightsRow({ d }: { d: InsightsData }) {
 
       <div className="card rise" style={{ animationDelay: ".25s", padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <h3 style={{ margin: 0, fontSize: 18, lineHeight: "24px", fontWeight: 600 }}>Hours this week</h3>
-          <span className="sub">avg start {d.avgStart}</span>
+          <h3 style={{ margin: 0, fontSize: 18, lineHeight: "24px", fontWeight: 600 }}>Hours This Week</h3>
+          <span className="sub">Avg Start {d.avgStart}</span>
         </div>
         <div style={{ display: "flex", alignItems: "flex-end", gap: 8, height: 260, position: "relative" }}>
           <div aria-hidden="true" style={{ position: "absolute", left: 0, right: 0, bottom: `calc(${(8 / maxH) * 190}px + 44px)`, borderTop: "1px dashed rgba(26,21,18,0.25)" }} />
@@ -103,7 +103,7 @@ export function InsightsRow({ d }: { d: InsightsData }) {
       </div>
 
       <div className="card rise" style={{ animationDelay: ".3s", padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
-        <h3 style={{ margin: 0, fontSize: 18, lineHeight: "24px", fontWeight: 600 }}>Up next</h3>
+        <h3 style={{ margin: 0, fontSize: 18, lineHeight: "24px", fontWeight: 600 }}>Up Next</h3>
         {d.upNext.length === 0 && <p className="sub" style={{ margin: 0 }}>Nothing coming up. Holidays, approved leave and permissions appear here.</p>}
         {d.upNext.map((u, i) => (
           <div key={`${u.mon}${u.day}${i}`} style={{ display: "flex", alignItems: "center", gap: 16 }}>
@@ -135,7 +135,7 @@ export function LeavePanel({
 }) {
   return (
     <section id="leave" className="card rise" style={{ animationDelay: ".35s", padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
-      <h3 style={{ margin: 0, fontSize: 18, lineHeight: "24px", fontWeight: 600 }}>Leave balance</h3>
+      <h3 style={{ margin: 0, fontSize: 18, lineHeight: "24px", fontWeight: 600 }}>Leave Balance</h3>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
         {rings.map((l) => {
           const remaining = Math.max(0, l.quota - l.used);
@@ -152,7 +152,7 @@ export function LeavePanel({
               </div>
               <div style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center" }}>
                 <span style={{ fontWeight: 600, fontSize: 13, lineHeight: "18px" }}>{l.name}</span>
-                <span className="sub">of {l.quota} days</span>
+                <span className="sub">of {l.quota} Days</span>
               </div>
             </div>
           );
@@ -168,12 +168,12 @@ export function LeavePanel({
         <div style={{ background: "var(--mp-muted)", borderRadius: 12, padding: 16, display: "flex", flexDirection: "column", gap: 4 }}>
           <span className="label">Permissions</span>
           <span style={{ fontSize: 22, lineHeight: "28px", fontWeight: 700 }}>{permissionsApproved}</span>
-          <span className="sub">approved this month</span>
+          <span className="sub">Approved This Month</span>
         </div>
         <div style={{ background: "var(--mp-muted)", borderRadius: 12, padding: 16, display: "flex", flexDirection: "column", gap: 4 }}>
           <span className="label">Overtime</span>
           <span style={{ fontSize: 22, lineHeight: "28px", fontWeight: 700 }}>{overtimePending}</span>
-          <span className="sub">awaiting approval</span>
+          <span className="sub">Awaiting Approval</span>
         </div>
       </div>
     </section>

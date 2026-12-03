@@ -3,6 +3,7 @@ import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/requireAdmin";
+import { formatPersonName, normalizeEmail } from "@/lib/textFormat";
 
 /** Every admin in the caller's own organization — for the Settings page's
  * Admins list. Without this (and the POST below), an organization is
@@ -21,8 +22,8 @@ export async function GET() {
 }
 
 const bodySchema = z.object({
-  name: z.string().trim().min(1).max(120),
-  email: z.string().trim().email(),
+  name: z.string().trim().min(1).max(120).transform(formatPersonName),
+  email: z.string().trim().email().transform(normalizeEmail),
   password: z.string().min(8).max(200),
 });
 
@@ -39,7 +40,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid input." }, { status: 400 });
   }
 
-  const existing = await prisma.user.findUnique({ where: { email: parsed.data.email }, select: { id: true } });
+  const existing = await prisma.user.findFirst({
+    where: { email: { equals: parsed.data.email, mode: "insensitive" } },
+    select: { id: true },
+  });
   if (existing) {
     return NextResponse.json({ error: "That email is already in use." }, { status: 409 });
   }

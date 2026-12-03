@@ -5,6 +5,8 @@ declare module "next-auth" {
     role: "ADMIN" | "EMPLOYEE";
     employeeCode: string;
     organizationId: string;
+    /** Employee web sign-ins only: the registered browser this session came from (lib/browserBinding.ts). */
+    browserId?: string;
   }
 
   interface Session {
@@ -26,5 +28,6 @@ declare module "next-auth/jwt" {
     employeeCode: string;
     organizationId: string;
     signedInAt?: number;
+    browserId?: string;
   }
 }

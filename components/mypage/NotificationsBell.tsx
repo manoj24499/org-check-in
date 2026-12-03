@@ -6,6 +6,7 @@ import { Bell, Check, ChevronDown, Clock, Trash2, X } from "lucide-react";
 import { getServerTrackingHealth, getTrackingHealth, restartTrackingNow, subscribeTrackingHealth } from "@/lib/locationTracker";
 import { TRACKING_STOP_TEXT, trackingStop } from "@/lib/trackingHealth";
 import { TONE_STYLE, type Tone } from "./MyPageCards";
+import type { MpTabRequest } from "./MyPageTabs";
 import {
   dismissNotifications,
   getNotificationMarks,
@@ -28,8 +29,10 @@ export type NotifItem = {
   summary: string;
   details: { k: string; v: string; tone?: NotifTone }[];
   cta: string;
-  /** Which My Page tab the call-to-action opens. */
-  target: "requests" | "activity" | "tracking";
+  /** Which My Page tab the call-to-action opens ("calendar" opens `day` in Day Details). */
+  target: "requests" | "calendar" | "tracking";
+  /** IST "YYYY-MM-DD", for target "calendar". */
+  day?: string;
   sortAt: number;
 };
 
@@ -74,14 +77,14 @@ export default function NotificationsBell({ items: serverItems, userId }: { item
           kind: "alerts",
           tone: "warn",
           icon: "clock",
-          title: "Tracking stopped",
+          title: "Tracking Stopped",
           time: new Date(stop.since).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true }),
           summary: TRACKING_STOP_TEXT[stop.kind],
           details: [
             { k: "Since", v: new Date(stop.since).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true }), tone: "warn" },
             { k: "Effect", v: "Your location is not being recorded" },
           ],
-          cta: "Restart tracking",
+          cta: "Restart Tracking",
           target: "tracking",
           sortAt: stop.since + 1e13,
         },
@@ -135,7 +138,7 @@ export default function NotificationsBell({ items: serverItems, userId }: { item
       return;
     }
     // The workspace tabs live in their own component: ask them to switch, then scroll there.
-    window.dispatchEvent(new CustomEvent("mp-tab", { detail: n.target === "requests" ? 2 : 1 }));
+    window.dispatchEvent(new CustomEvent<MpTabRequest>("mp-tab", { detail: { tab: n.target, day: n.day } }));
     setTimeout(() => document.getElementById("workspace")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
   }
 
@@ -165,12 +168,12 @@ export default function NotificationsBell({ items: serverItems, userId }: { item
                 <strong style={{ fontSize: 16, flex: 1 }}>Notifications</strong>
                 {unread > 0 && (
                   <span className="chip" style={{ background: "var(--mp-primary)", color: "#fff" }}>
-                    {unread} new
+                    {unread} New
                   </span>
                 )}
                 {unread > 0 && (
                   <button type="button" className="mp-link" onClick={() => markNotificationsRead(visible.map((n) => n.id))}>
-                    Mark all read
+                    Mark All Read
                   </button>
                 )}
               </div>
@@ -244,7 +247,7 @@ export default function NotificationsBell({ items: serverItems, userId }: { item
               {visible.length > 0 && (
                 <div style={{ padding: "6px 14px 10px", borderTop: "1px solid var(--mp-border)", marginTop: 6 }}>
                   <button type="button" className="mp-link" style={{ display: "inline-flex", alignItems: "center", gap: 6 }} onClick={() => dismissNotifications(visible.map((n) => n.id))}>
-                    <Trash2 size={14} /> Clear all
+                    <Trash2 size={14} /> Clear All
                   </button>
                 </div>
               )}

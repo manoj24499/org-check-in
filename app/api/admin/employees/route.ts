@@ -7,12 +7,14 @@ import { decodePhoto, MAX_PHOTO_BYTES } from "@/lib/photoUpload";
 import { embedFace } from "@/lib/faceVerify";
 import { PayloadTooLargeError, readJsonWithLimit } from "@/lib/readJsonBody";
 import { EMPLOYEES_PAGE_SIZE } from "@/lib/pagination";
+import { formatPersonName, normalizeEmail } from "@/lib/textFormat";
 import { checkTrialEmployeeLimit } from "@/lib/trial";
 import { DEFAULT_GEOFENCE_RADIUS_METERS, HYBRID_DEFAULT_HOME_RADIUS_METERS } from "@/lib/geofence";
 
 const createSchema = z.object({
-  name: z.string().min(1),
-  email: z.string().email(),
+  // Stored as "Sakthi S" / "sakthi@company.com" whatever case was typed (lib/textFormat.ts).
+  name: z.string().trim().min(1).transform(formatPersonName),
+  email: z.string().trim().email().transform(normalizeEmail),
   // Optional convenience — assigns this shift for all 7 weekdays right away
   // (see ShiftAssignment) so a new OFFICE employee doesn't start with no
   // shift at all. An admin who needs a mixed weekly schedule instead can
@@ -155,7 +157,11 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const existing = await prisma.user.findUnique({ where: { email: parsed.data.email } });
+    // Case-insensitive so an older account stored with capitals still counts as taken.
+    const existing = await prisma.user.findFirst({
+      where: { email: { equals: parsed.data.email, mode: "insensitive" } },
+      select: { id: true },
+    });
     if (existing) {
       return NextResponse.json({ error: "Email already in use." }, { status: 409 });
     }

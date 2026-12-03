@@ -8,6 +8,7 @@ import AttendanceCalendar from "@/components/AttendanceCalendar";
 import ManualEntryButton from "@/components/ManualEntryButton";
 import ShiftScheduleEditor from "@/components/ShiftScheduleEditor";
 import EmployeeDobEditor from "@/components/EmployeeDobEditor";
+import EditEmployeeDetailsButton from "@/components/EditEmployeeDetailsButton";
 import { RecentActivityList } from "@/components/RecentActivityList";
 import { ArrowLeft, AlertTriangle } from "lucide-react";
 import { Avatar, CARD, Page, Pill } from "@/components/admin/ui";
@@ -157,6 +158,7 @@ export default async function EmployeeDetailPage({
               <div className="ml-auto flex flex-wrap items-center gap-2 sm:mt-[56px]">
                 <Pill tone="indigo">{WORK_MODE_LABEL[employee.workMode] ?? employee.workMode}</Pill>
                 {employee.faceVerificationEnabled && <Pill tone="green">Face verification on</Pill>}
+                <EditEmployeeDetailsButton employeeId={employee.id} name={employee.name} email={employee.email} />
               </div>
             </div>
           </div>
@@ -200,6 +202,14 @@ export default async function EmployeeDetailPage({
               pending: !!employee.pendingDeviceId,
               pendingLabel: employee.pendingDeviceLabel,
               pendingAt: employee.pendingDeviceAt?.toISOString() ?? null,
+            }}
+            browser={{
+              bound: !!employee.boundBrowserId,
+              boundLabel: employee.boundBrowserLabel,
+              boundAt: employee.boundBrowserAt?.toISOString() ?? null,
+              pending: !!employee.pendingBrowserId,
+              pendingLabel: employee.pendingBrowserLabel,
+              pendingAt: employee.pendingBrowserAt?.toISOString() ?? null,
             }}
           />
         </div>

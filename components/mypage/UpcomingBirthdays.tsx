@@ -2,7 +2,7 @@ import { Cake } from "lucide-react";
 
 export type Birthday = { id: string; name: string; initials: string; dateLabel: string; inDays: number; isYou: boolean };
 
-const when = (n: number) => (n === 0 ? "Today" : n === 1 ? "Tomorrow" : `in ${n} days`);
+const when = (n: number) => (n === 0 ? "Today" : n === 1 ? "Tomorrow" : `In ${n} Days`);
 
 /** The next few birthdays in the organization (day and month only), shown under the day timeline. */
 export default function UpcomingBirthdays({ items }: { items: Birthday[] }) {

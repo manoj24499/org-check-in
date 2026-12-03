@@ -468,6 +468,15 @@ model User {
   pendingDeviceId    String?
   pendingDeviceLabel String?
   pendingDeviceAt    DateTime?
+  // The same thing for the web employee portal (My Page): the one browser this employee may sign in from (see
+  // lib/browserBinding.ts). The first browser to sign in is bound; another is refused and recorded as pending
+  // until an admin approves it.
+  boundBrowserId     String?
+  boundBrowserLabel  String?
+  boundBrowserAt     DateTime?
+  pendingBrowserId    String?
+  pendingBrowserLabel String?
+  pendingBrowserAt    DateTime?
   // When an admin's password was last changed or reset. Admin sign-ins older than this stop working (see
   // lib/sessionVersion.ts), so changing the password signs everyone else out.
   passwordChangedAt  DateTime?

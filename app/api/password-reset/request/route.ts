@@ -36,7 +36,7 @@ async function handlePost(req: NextRequest) {
   // Only activated admins: accounts still awaiting activation use the
   // activation link instead, and employees sign in with a PIN, not a password.
   const user = await prisma.user.findFirst({
-    where: { email, role: "ADMIN", active: true, passwordHash: { not: null } },
+    where: { email: { equals: email, mode: "insensitive" }, role: "ADMIN", active: true, passwordHash: { not: null } },
     select: { id: true, name: true },
   });
   if (!user) return;

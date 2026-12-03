@@ -433,7 +433,7 @@ export default function EmployeeCheckIn({ employeeCode, firstName, requests, foo
           </span>
           {tracking && (
             <span style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "2px 10px", borderRadius: 999, background: "var(--mp-success-muted)", color: "var(--mp-success)", fontSize: 12, fontWeight: 600 }}>
-              <MapPin size={12} /> Tracking on
+              <MapPin size={12} /> Tracking On
             </span>
           )}
         </div>
@@ -443,7 +443,7 @@ export default function EmployeeCheckIn({ employeeCode, firstName, requests, foo
             {isWorking ? hms(workedMs) : "00:00:00"}
           </div>
           <div className="sub" style={{ marginTop: 8, fontSize: 15 }}>
-            worked today · <strong style={{ color: "var(--mp-text)", fontWeight: 600 }}>{isWorking ? `${pct}%` : "–"}</strong> of a {Math.round(targetHours * 10) / 10}h shift
+            Worked Today · <strong style={{ color: "var(--mp-text)", fontWeight: 600 }}>{isWorking ? `${pct}%` : "–"}</strong> of a {Math.round(targetHours * 10) / 10}h Shift
             {" · "}time outside your area is excluded
           </div>
           {requests && <div style={{ marginTop: 20 }}>{requests}</div>}
@@ -479,12 +479,12 @@ export default function EmployeeCheckIn({ employeeCode, firstName, requests, foo
             </span>
             <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
               <span style={{ width: 10, height: 10, borderRadius: 999, background: "#cfc5bd" }} />
-              Auto-paused
+              Auto-Paused
             </span>
             {shiftEnd !== null && (
               <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
                 <span style={{ width: 10, height: 10, borderRadius: 3, border: "1px dashed var(--mp-text3)" }} />
-                Shift ends
+                Shift Ends
               </span>
             )}
           </div>
@@ -496,7 +496,7 @@ export default function EmployeeCheckIn({ employeeCode, firstName, requests, foo
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <span className="label">{flipped ? (shot ? "Review your photo" : "Take your photo") : canResume ? "Check in again" : isDone ? "Day summary" : isWorking ? (needPhotoToCheckOut ? "Check out" : "Live") : "Check in"}</span>
           <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, color: "var(--mp-text2)" }}>
-            <ShieldCheck size={14} /> Face and location verified
+            <ShieldCheck size={14} /> Face and Location Verified
           </span>
         </div>
 
@@ -529,7 +529,7 @@ export default function EmployeeCheckIn({ employeeCode, firstName, requests, foo
             <span style={{ flex: 1 }}>{notice.message}</span>
             {notice.retry && (
               <button type="button" onClick={() => void run(notice.retry!)} style={{ display: "inline-flex", alignItems: "center", gap: 6, border: "1px solid currentColor", borderRadius: 8, padding: "2px 10px", background: "transparent", color: "inherit", cursor: "pointer", fontSize: 13, fontWeight: 600 }}>
-                <RefreshCw size={13} /> Try again
+                <RefreshCw size={13} /> Try Again
               </button>
             )}
           </div>
@@ -550,7 +550,7 @@ export default function EmployeeCheckIn({ employeeCode, firstName, requests, foo
                   <span className="sub">You&apos;ve completed today&apos;s attendance.</span>
                 </div>
               ) : (
-                <LiveMap office={mapOffice} active={!flipped} />
+                <LiveMap office={mapOffice} focus={office} active={!flipped} />
               )}
             </div>
             <div style={{ ...FACE, transform: "rotateY(180deg)", visibility: flipped ? "visible" : "hidden", transition: "visibility 0s linear .35s" }}>
@@ -562,7 +562,7 @@ export default function EmployeeCheckIn({ employeeCode, firstName, requests, foo
               {!shot && (
                 <div style={{ position: "absolute", left: 10, top: 10, display: "inline-flex", alignItems: "center", gap: 6, padding: "3px 10px", borderRadius: 999, background: "rgba(255,255,255,0.92)", border: "1px solid var(--mp-border)", fontSize: 12 }}>
                   <span className={cameraReady ? undefined : "live"} style={{ width: 6, height: 6, borderRadius: 999, background: cameraReady ? "var(--mp-success)" : "var(--mp-text3)" }} />
-                  {cameraReady ? "Camera ready" : "Preparing camera…"}
+                  {cameraReady ? "Camera Ready" : "Preparing Camera…"}
                 </div>
               )}
               {flipped && !shot && (
@@ -632,7 +632,7 @@ export default function EmployeeCheckIn({ employeeCode, firstName, requests, foo
             }}
           >
             {fieldNow === "OFFICE" ? <Building2 size={16} /> : <MapPin size={16} />}
-            {fieldNow === "OFFICE" ? "Office mode" : "Field mode"}
+            {fieldNow === "OFFICE" ? "Office Mode" : "Field Mode"}
             <span className="sub" style={{ fontWeight: 400, fontSize: 12, marginLeft: "auto" }}>switches when you reach or leave the office</span>
           </div>
         )}
@@ -648,7 +648,7 @@ export default function EmployeeCheckIn({ employeeCode, firstName, requests, foo
             <button type="button" className="btn btn-primary" onClick={() => press("RESUME")} disabled={busy || (flipped && !shot)}>
               <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 10 }}>
                 {busy ? <Loader2 size={18} className="animate-spin" /> : <LogIn size={18} />}
-                {busy ? "Processing…" : "Check in again"}
+                {busy ? "Processing…" : "Check In Again"}
               </span>
             </button>
           ) : (
@@ -656,19 +656,19 @@ export default function EmployeeCheckIn({ employeeCode, firstName, requests, foo
               <button type="button" className="btn btn-primary" onClick={() => press("CHECK_IN")} disabled={busy || isWorking || isDone || (flipped && !shot)}>
                 <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 10 }}>
                   {busy ? <Loader2 size={18} className="animate-spin" /> : <LogIn size={18} />}
-                  {busy ? "Processing…" : "Check in"}
+                  {busy ? "Processing…" : "Check In"}
                 </span>
               </button>
               <button type="button" className="btn btn-outline" onClick={() => press("CHECK_OUT")} disabled={busy || !isWorking || (flipped && !shot)}>
                 <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 10 }}>
-                  <LogOut size={18} /> Check out
+                  <LogOut size={18} /> Check Out
                 </span>
               </button>
             </>
           )}
           {flipped && !busy && (
             <button type="button" className="btn" style={{ border: "none", background: "transparent", color: "var(--mp-text2)" }} onClick={backToMap}>
-              Back to map
+              Back to Map
             </button>
           )}
         </div>
