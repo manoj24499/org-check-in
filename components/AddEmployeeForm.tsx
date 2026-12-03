@@ -28,7 +28,7 @@ function readFileAsDataUrl(file: File): Promise<string> {
   });
 }
 
-export default function AddEmployeeForm({ shifts }: { shifts: ShiftOption[] }) {
+export default function AddEmployeeForm({ shifts, departments = [] }: { shifts: ShiftOption[]; departments?: string[] }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -73,6 +73,8 @@ export default function AddEmployeeForm({ shifts }: { shifts: ShiftOption[] }) {
         shiftId: shiftId ? shiftId : undefined,
         photo,
         workMode,
+        department: form.get("department"),
+        jobTitle: form.get("jobTitle"),
         ...(needsHome
           ? {
               homeLatitude: Number(form.get("homeLatitude")),
@@ -210,6 +212,35 @@ export default function AddEmployeeForm({ shifts }: { shifts: ShiftOption[] }) {
                     required
                     className="mt-1 w-full rounded-xl border border-black/10 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-400 focus:bg-white transition-all"
                   />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="text-sm font-medium text-muted-2">Department (optional)</label>
+                    <input
+                      name="department"
+                      list="add-emp-departments"
+                      maxLength={80}
+                      placeholder="e.g. Engineering"
+                      autoComplete="off"
+                      className="mt-1 w-full rounded-xl border border-black/10 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-400 focus:bg-white transition-all"
+                    />
+                    <datalist id="add-emp-departments">
+                      {departments.map((d) => (
+                        <option key={d} value={d} />
+                      ))}
+                    </datalist>
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium text-muted-2">Role (optional)</label>
+                    <input
+                      name="jobTitle"
+                      maxLength={80}
+                      placeholder="e.g. Developer"
+                      autoComplete="off"
+                      className="mt-1 w-full rounded-xl border border-black/10 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-400 focus:bg-white transition-all"
+                    />
+                  </div>
+                  <p className="col-span-2 text-xs text-secondary -mt-1">Leave blank and the employee is asked on first sign-in.</p>
                 </div>
                 <div>
                   <label className="text-sm font-medium text-muted-2">

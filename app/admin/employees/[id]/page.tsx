@@ -8,6 +8,7 @@ import AttendanceCalendar from "@/components/AttendanceCalendar";
 import ManualEntryButton from "@/components/ManualEntryButton";
 import ShiftScheduleEditor from "@/components/ShiftScheduleEditor";
 import EmployeeDobEditor from "@/components/EmployeeDobEditor";
+import EmployeeWorkProfileEditor from "@/components/EmployeeWorkProfileEditor";
 import EditEmployeeDetailsButton from "@/components/EditEmployeeDetailsButton";
 import { RecentActivityList } from "@/components/RecentActivityList";
 import { ArrowLeft, AlertTriangle } from "lucide-react";
@@ -77,7 +78,7 @@ export default async function EmployeeDetailPage({
 
   if (!employee || employee.role !== "EMPLOYEE") notFound();
 
-  const [specialDays, shiftAssignments, shifts] = await Promise.all([
+  const [specialDays, shiftAssignments, shifts, departmentRows] = await Promise.all([
     getCalendarSpecialDays(employee.id, session.user.organizationId),
     prisma.shiftAssignment.findMany({
       where: { userId: employee.id },
@@ -88,7 +89,15 @@ export default async function EmployeeDetailPage({
       orderBy: { startTime: "asc" },
       select: { id: true, name: true, startTime: true, endTime: true },
     }),
+    // Departments already in use, offered as suggestions in the department field.
+    prisma.user.findMany({
+      where: { organizationId: session.user.organizationId, department: { not: null } },
+      distinct: ["department"],
+      select: { department: true },
+      take: 50,
+    }),
   ]);
+  const departmentChoices = departmentRows.map((u) => u.department!).sort((a, b) => a.localeCompare(b));
 
   const attendances = employee.attendances.map((r) => ({
     id: r.id,
@@ -215,6 +224,17 @@ export default async function EmployeeDetailPage({
         </div>
 
         <div className="rounded-2xl border border-black/[0.06] bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04),0_12px_32px_-20px_rgba(16,24,40,0.14)]">
+          <h2 className="mb-1 text-[16px] font-semibold tracking-[-0.01em] text-slate-900">Department &amp; role</h2>
+          <p className="mb-4 text-sm text-slate-500">Where the employee works and what they do. Shown under their name on My Page.</p>
+          <EmployeeWorkProfileEditor
+            employeeId={employee.id}
+            department={employee.department}
+            jobTitle={employee.jobTitle}
+            departments={departmentChoices}
+          />
+        </div>
+
+        <div className="rounded-2xl border border-black/[0.06] bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04),0_12px_32px_-20px_rgba(16,24,40,0.14)]">
           <h2 className="mb-1 text-[16px] font-semibold tracking-[-0.01em] text-slate-900">Date of birth</h2>
           <p className="mb-4 text-sm text-slate-500">
             Shown to teammates as day and month only, in the upcoming birthdays list on My Page.
@@ -254,7 +274,7 @@ export default async function EmployeeDetailPage({
             <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-slate-900">Attendance Calendar</h2>
             <ManualEntryButton employeeId={employee.id} employeeName={employee.name} />
           </div>
-          <AttendanceCalendar attendances={attendances} specialDays={specialDays} layout="split" editable />
+          <AttendanceCalendar attendances={attendances} specialDays={specialDays} layout="split" editable workMode={employee.workMode} />
         </div>
       </div>
     </Page>

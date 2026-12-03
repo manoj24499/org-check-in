@@ -9,6 +9,7 @@ import { PayloadTooLargeError, readJsonWithLimit } from "@/lib/readJsonBody";
 import { EMPLOYEES_PAGE_SIZE } from "@/lib/pagination";
 import { formatPersonName, normalizeEmail } from "@/lib/textFormat";
 import { checkTrialEmployeeLimit } from "@/lib/trial";
+import { cleanWorkField } from "@/lib/workProfile";
 import { DEFAULT_GEOFENCE_RADIUS_METERS, HYBRID_DEFAULT_HOME_RADIUS_METERS } from "@/lib/geofence";
 
 const createSchema = z.object({
@@ -32,6 +33,9 @@ const createSchema = z.object({
   // HYBRID need the home location; HYBRID also needs the organization's
   // office location to exist — a hybrid employee checks in at either.
   workMode: z.enum(["OFFICE", "WFH", "FIELD", "HYBRID"]).optional(),
+  // Optional department / role (free text). When both are given the employee isn't asked for them later.
+  department: z.string().max(80).optional().transform((v) => (v ? cleanWorkField(v) ?? undefined : undefined)),
+  jobTitle: z.string().max(80).optional().transform((v) => (v ? cleanWorkField(v) ?? undefined : undefined)),
   homeLatitude: z.number().min(-90).max(90).optional(),
   homeLongitude: z.number().min(-180).max(180).optional(),
   homeRadiusMeters: z.number().min(1).max(100_000).optional(),
@@ -190,6 +194,8 @@ export async function POST(req: NextRequest) {
         organizationId: admin.organizationId,
         name: parsed.data.name,
         email: parsed.data.email,
+        department: parsed.data.department ?? null,
+        jobTitle: parsed.data.jobTitle ?? null,
         role: "EMPLOYEE",
         employeeCode,
         pinHash,

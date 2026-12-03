@@ -130,6 +130,7 @@ export default function AttendanceCalendar({
   specialDays = {},
   layout = "stacked",
   editable = false,
+  workMode,
 }: {
   attendances: AttendanceRecord[];
   /** Keyed "YYYY-MM-DD" — see lib/timeOff.ts's getCalendarSpecialDays. A day
@@ -144,6 +145,8 @@ export default function AttendanceCalendar({
    * default: an employee viewing their own history (my-page) must never be
    * able to edit their own attendance, only an admin viewing someone else's. */
   editable?: boolean;
+  /** The employee's work mode. A hybrid employee who has only been at the office so far still gets the Office / Home / Transit totals, not Office / Field. */
+  workMode?: string;
 }) {
   const router = useRouter();
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -595,7 +598,7 @@ export default function AttendanceCalendar({
                 resumedAt: p.resumedAt ? new Date(p.resumedAt) : null,
               })),
             );
-            const isHybrid = segments.some((s) => s.mode === "HOME" || s.mode === "TRANSIT");
+            const isHybrid = workMode === "HYBRID" || segments.some((s) => s.mode === "HOME" || s.mode === "TRANSIT");
             const totals = isHybrid
               ? [
                   { label: "Office", ms: split.officeMs },

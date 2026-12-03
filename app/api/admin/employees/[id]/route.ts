@@ -12,6 +12,7 @@ import { PayloadTooLargeError, readJsonWithLimit } from "@/lib/readJsonBody";
 import { istDateKey, parseDateOnlyKey } from "@/lib/istTime";
 import { forgetBoundBrowser } from "@/lib/browserBinding";
 import { formatPersonName, normalizeEmail } from "@/lib/textFormat";
+import { cleanWorkField } from "@/lib/workProfile";
 
 const actionSchema = z.object({
   action: z.enum([
@@ -20,6 +21,8 @@ const actionSchema = z.object({
     "set-active",
     // Set, correct or clear the employee's date of birth (they can only give it once themselves).
     "set-date-of-birth",
+    // Set, correct or clear the employee's department and job title.
+    "set-work-profile",
     // Correct the name and/or email given at creation (single add or bulk upload).
     "update-details",
     "update-wfh-location",
@@ -39,6 +42,9 @@ const actionSchema = z.object({
   active: z.boolean().optional(),
   // "YYYY-MM-DD" for "set-date-of-birth"; null clears it.
   dateOfBirth: z.string().nullable().optional(),
+  // For "set-work-profile"; null (or empty) clears that value so the employee is asked again.
+  department: z.string().nullable().optional(),
+  jobTitle: z.string().nullable().optional(),
   // For "update-details"; either may be omitted to leave it unchanged.
   name: z.string().trim().min(1).max(120).transform(formatPersonName).optional(),
   email: z.string().trim().email().max(254).transform(normalizeEmail).optional(),
@@ -160,6 +166,24 @@ export async function PATCH(
       }
     }
     await prisma.user.update({ where: { id }, data: { dateOfBirth: dob } });
+    return NextResponse.json({ ok: true });
+  }
+
+  if (parsed.data.action === "set-work-profile") {
+    const { department: rawDept, jobTitle: rawTitle } = parsed.data;
+    if (rawDept === undefined && rawTitle === undefined) return NextResponse.json({ error: "Nothing to update." }, { status: 400 });
+    const data: { department?: string | null; jobTitle?: string | null } = {};
+    for (const [key, raw] of [["department", rawDept], ["jobTitle", rawTitle]] as const) {
+      if (raw === undefined) continue;
+      if (raw === null || raw.trim() === "") {
+        data[key] = null;
+        continue;
+      }
+      const cleaned = cleanWorkField(raw);
+      if (!cleaned) return NextResponse.json({ error: `Enter a ${key === "department" ? "department" : "role"} of 2 to 80 characters.` }, { status: 400 });
+      data[key] = cleaned;
+    }
+    await prisma.user.update({ where: { id }, data });
     return NextResponse.json({ ok: true });
   }
 

@@ -1,3 +1,4 @@
+import { cleanWorkField } from "@/lib/workProfile";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -28,6 +29,9 @@ const bulkCreateSchema = z.array(
       homeLatitude: z.coerce.number().min(-90).max(90).optional(),
       homeLongitude: z.coerce.number().min(-180).max(180).optional(),
       homeRadiusMeters: z.coerce.number().min(1).max(100_000).optional(),
+      // Optional department / role (free text). When both are given the employee isn't asked for them later.
+      department: z.string().max(80).optional().transform((v) => (v ? cleanWorkField(v) ?? undefined : undefined)),
+      jobTitle: z.string().max(80).optional().transform((v) => (v ? cleanWorkField(v) ?? undefined : undefined)),
     })
     .refine(
       (row) =>
@@ -144,6 +148,8 @@ export async function POST(req: NextRequest) {
               organizationId: admin.organizationId,
               name: empData.name,
               email: empData.email,
+              department: empData.department ?? null,
+              jobTitle: empData.jobTitle ?? null,
               role: "EMPLOYEE",
               employeeCode,
               pinHash,

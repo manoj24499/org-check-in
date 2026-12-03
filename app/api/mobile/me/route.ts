@@ -39,6 +39,10 @@ export async function GET(req: NextRequest) {
     hasProfilePhoto: user.hasProfilePhoto,
     // True until the employee has given their date of birth: the app then shows its one-time prompt.
     needsDateOfBirth: user.dateOfBirth === null,
+    // Same idea for department and role, asked after the date of birth.
+    needsWorkProfile: !user.department || !user.jobTitle,
+    department: user.department,
+    jobTitle: user.jobTitle,
   });
 }
 

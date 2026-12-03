@@ -27,6 +27,8 @@ interface SubmittedRow {
   homeLatitude?: number;
   homeLongitude?: number;
   homeRadiusMeters?: number;
+  department?: string;
+  jobTitle?: string;
 }
 
 interface CreatedEmployee {
@@ -67,7 +69,7 @@ function downloadBlob(filename: string, content: string) {
  * in that same order, so index-zipping the two arrays here is safe.
  */
 function downloadCredentialsCsv(rows: SubmittedRow[], created: CreatedEmployee[]) {
-  const header = ["Name", "Email", "WorkMode", "HomeLatitude", "HomeLongitude", "HomeRadius", "EmployeeID", "PIN"];
+  const header = ["Name", "Email", "WorkMode", "HomeLatitude", "HomeLongitude", "HomeRadius", "Department", "Role", "EmployeeID", "PIN"];
   const lines = [header.join(",")];
   rows.forEach((row, i) => {
     const c = created[i];
@@ -79,6 +81,8 @@ function downloadCredentialsCsv(rows: SubmittedRow[], created: CreatedEmployee[]
         toCsvField(row.homeLatitude),
         toCsvField(row.homeLongitude),
         toCsvField(row.homeRadiusMeters),
+        toCsvField(row.department),
+        toCsvField(row.jobTitle),
         toCsvField(c?.employeeCode),
         toCsvField(c?.pin),
       ].join(","),
@@ -94,6 +98,8 @@ const FORMAT_COLUMNS: { column: string; required: string; example: string; notes
   { column: "HomeLatitude", required: "WFH / HYBRID", example: "12.9716", notes: "Between -90 and 90" },
   { column: "HomeLongitude", required: "WFH / HYBRID", example: "77.5946", notes: "Between -180 and 180" },
   { column: "HomeRadius", required: "Optional", example: "75", notes: "Meters (default 50; 100 for HYBRID)" },
+  { column: "Department", required: "Optional", example: "Engineering", notes: "Leave blank and the employee is asked on first sign-in" },
+  { column: "Role", required: "Optional", example: "Developer", notes: "Job title; leave blank and the employee is asked" },
 ];
 
 const MAX_FILE_BYTES = 1_000_000;
@@ -165,6 +171,8 @@ export default function BulkAddEmployeeForm() {
       homeLatitude: r.homeLatitude,
       homeLongitude: r.homeLongitude,
       homeRadiusMeters: r.homeRadiusMeters,
+      department: r.department,
+      jobTitle: r.jobTitle,
     }));
 
     const res = await fetch("/api/admin/employees/bulk", {

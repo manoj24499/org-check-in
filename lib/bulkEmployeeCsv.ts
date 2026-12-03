@@ -17,19 +17,21 @@ export type ParsedEmployeeRow = {
   homeLatitude?: number;
   homeLongitude?: number;
   homeRadiusMeters?: number;
+  department?: string;
+  jobTitle?: string;
   /** Human-readable problems; empty means the row is good to submit. */
   problems: string[];
 };
 
 export const MAX_BULK_ROWS = 50;
 
-export const TEMPLATE_HEADER = ["Name", "Email", "WorkMode", "HomeLatitude", "HomeLongitude", "HomeRadius"];
+export const TEMPLATE_HEADER = ["Name", "Email", "WorkMode", "HomeLatitude", "HomeLongitude", "HomeRadius", "Department", "Role"];
 
 export const TEMPLATE_ROWS: string[][] = [
-  ["Priya Sharma", "priya@acme.com", "OFFICE", "", "", ""],
-  ["Arun Kumar", "arun@acme.com", "WFH", "12.9716", "77.5946", "75"],
-  ["Neha Gupta", "neha@acme.com", "FIELD", "", "", ""],
-  ["Rahul Menon", "rahul@acme.com", "HYBRID", "12.9352", "77.6245", "100"],
+  ["Priya Sharma", "priya@acme.com", "OFFICE", "", "", "", "Engineering", "Developer"],
+  ["Arun Kumar", "arun@acme.com", "WFH", "12.9716", "77.5946", "75", "Sales", "Account Manager"],
+  ["Neha Gupta", "neha@acme.com", "FIELD", "", "", "", "Operations", ""],
+  ["Rahul Menon", "rahul@acme.com", "HYBRID", "12.9352", "77.6245", "100", "", ""],
 ];
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -132,6 +134,11 @@ export function parseEmployeeCsv(text: string): { rows: ParsedEmployeeRow[]; too
     else if (!EMAIL_RE.test(email)) problems.push("Email looks invalid");
     if (!["OFFICE", "WFH", "FIELD", "HYBRID"].includes(workMode)) problems.push("WorkMode must be OFFICE, WFH, FIELD or HYBRID");
 
+    const department = (cells[6] ?? "").trim();
+    const jobTitle = (cells[7] ?? "").trim();
+    if (department.length > 80) problems.push("Department is too long (80 characters at most)");
+    if (jobTitle.length > 80) problems.push("Role is too long (80 characters at most)");
+
     const lat = toNumber(cells[3]);
     const lng = toNumber(cells[4]);
     const radius = toNumber(cells[5]);
@@ -156,6 +163,8 @@ export function parseEmployeeCsv(text: string): { rows: ParsedEmployeeRow[]; too
       homeLatitude: typeof lat === "number" ? lat : undefined,
       homeLongitude: typeof lng === "number" ? lng : undefined,
       homeRadiusMeters: typeof radius === "number" ? radius : undefined,
+      department: department || undefined,
+      jobTitle: jobTitle || undefined,
       problems,
     };
   });

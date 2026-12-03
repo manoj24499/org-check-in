@@ -414,6 +414,10 @@ model User {
   // Date of birth, a date-only value (UTC midnight of the calendar date). Asked once on My Page; only the day and month
   // are ever shown to others (the "Upcoming birthdays" list).
   dateOfBirth  DateTime? @db.Date
+  // Where the person works and what they do ("Engineering" / "Developer"). Free text, asked once like the date of birth
+  // (My Page prompt, phone app) and correctable by an admin.
+  department   String?
+  jobTitle     String?
   email        String @unique
   role         Role   @default(EMPLOYEE)
 

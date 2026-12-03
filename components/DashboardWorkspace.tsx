@@ -602,7 +602,7 @@ function CalendarPanel({ employees }: { employees: EmployeeSummary[] }) {
           // admin shell was itself only 95% width — now that the shell is
           // full-bleed (see app/admin/layout.tsx), that cap just left a
           // narrow calendar floating in a mostly-empty card.
-          <AttendanceCalendar attendances={attendances} specialDays={specialDays} layout="split" />
+          <AttendanceCalendar attendances={attendances} specialDays={specialDays} layout="split" workMode={selected.workMode} />
         )}
       </div>
     </div>
