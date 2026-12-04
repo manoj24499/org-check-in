@@ -240,7 +240,7 @@ export default function AddEmployeeForm({ shifts, departments = [] }: { shifts: 
                       className="mt-1 w-full rounded-xl border border-black/10 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-400 focus:bg-white transition-all"
                     />
                   </div>
-                  <p className="col-span-2 text-xs text-secondary -mt-1">Leave blank and the employee is asked on first sign-in.</p>
+                  <p className="col-span-2 text-xs text-secondary -mt-1">Optional. You can also set them later on the employee's page.</p>
                 </div>
                 <div>
                   <label className="text-sm font-medium text-muted-2">

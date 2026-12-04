@@ -98,8 +98,8 @@ const FORMAT_COLUMNS: { column: string; required: string; example: string; notes
   { column: "HomeLatitude", required: "WFH / HYBRID", example: "12.9716", notes: "Between -90 and 90" },
   { column: "HomeLongitude", required: "WFH / HYBRID", example: "77.5946", notes: "Between -180 and 180" },
   { column: "HomeRadius", required: "Optional", example: "75", notes: "Meters (default 50; 100 for HYBRID)" },
-  { column: "Department", required: "Optional", example: "Engineering", notes: "Leave blank and the employee is asked on first sign-in" },
-  { column: "Role", required: "Optional", example: "Developer", notes: "Job title; leave blank and the employee is asked" },
+  { column: "Department", required: "Optional", example: "Engineering", notes: "Optional; can be set later on the employee page" },
+  { column: "Role", required: "Optional", example: "Developer", notes: "Job title. Optional; can be set later on the employee page" },
 ];
 
 const MAX_FILE_BYTES = 1_000_000;

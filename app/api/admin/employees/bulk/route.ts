@@ -29,7 +29,7 @@ const bulkCreateSchema = z.array(
       homeLatitude: z.coerce.number().min(-90).max(90).optional(),
       homeLongitude: z.coerce.number().min(-180).max(180).optional(),
       homeRadiusMeters: z.coerce.number().min(1).max(100_000).optional(),
-      // Optional department / role (free text). When both are given the employee isn't asked for them later.
+      // Optional department / role (free text). Only an admin sets them; they can also be added later on the employee's page.
       department: z.string().max(80).optional().transform((v) => (v ? cleanWorkField(v) ?? undefined : undefined)),
       jobTitle: z.string().max(80).optional().transform((v) => (v ? cleanWorkField(v) ?? undefined : undefined)),
     })

@@ -3,7 +3,6 @@ import { prisma } from "@/lib/prisma";
 import EmployeeCheckIn from "@/components/EmployeeCheckIn";
 import RequestButtons from "@/components/mypage/RequestButtons";
 import DobPrompt from "@/components/mypage/DobPrompt";
-import WorkProfilePrompt from "@/components/mypage/WorkProfilePrompt";
 import NotificationsBell, { type NotifItem } from "@/components/mypage/NotificationsBell";
 import UpcomingBirthdays, { type Birthday } from "@/components/mypage/UpcomingBirthdays";
 import { InsightsRow, LeavePanel, type InsightsData, type Tone, type UpNext } from "@/components/mypage/MyPageCards";
@@ -144,15 +143,8 @@ export default async function MyPage() {
   const chrono = [...records].reverse();
   const displayName = formatPersonName(session.user.name ?? "");
   const firstName = displayName.split(/\s+/)[0] || "there";
-  // Department and role are asked after the date of birth, so the two prompts never stack. The departments colleagues
-  // already use are offered as suggestions.
-  const needsWorkProfile = Boolean(me && me.dateOfBirth && (!me.department || !me.jobTitle));
-  const departmentChoices = needsWorkProfile
-    ? (await safe("departments", prisma.user.findMany({ where: { organizationId: orgId, department: { not: null } }, distinct: ["department"], select: { department: true }, take: 50 }), []))
-        .map((u) => u.department!)
-        .sort((a, b) => a.localeCompare(b))
-    : [];
-  const roleLine = me?.jobTitle && me.department ? `${me.jobTitle} · ${me.department}` : null;
+  // Department and role are set by the admin only; the employee just sees them under their name.
+  const roleLine = [me?.jobTitle, me?.department].filter(Boolean).join(" · ") || null;
 
   // ---- pair each check-in with the next check-out ----
   const hoursByDay = new Map<string, number>();
@@ -474,7 +466,6 @@ export default async function MyPage() {
       />
 
       {me && !me.dateOfBirth && <DobPrompt />}
-      {needsWorkProfile && <WorkProfilePrompt departments={departmentChoices} initialDepartment={me?.department ?? ""} initialJobTitle={me?.jobTitle ?? ""} />}
 
       <InsightsRow d={insights} />
 

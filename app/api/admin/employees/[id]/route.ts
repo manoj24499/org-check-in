@@ -42,7 +42,7 @@ const actionSchema = z.object({
   active: z.boolean().optional(),
   // "YYYY-MM-DD" for "set-date-of-birth"; null clears it.
   dateOfBirth: z.string().nullable().optional(),
-  // For "set-work-profile"; null (or empty) clears that value so the employee is asked again.
+  // For "set-work-profile"; null (or empty) clears that value.
   department: z.string().nullable().optional(),
   jobTitle: z.string().nullable().optional(),
   // For "update-details"; either may be omitted to leave it unchanged.

@@ -31,7 +31,7 @@ export default function EmployeeWorkProfileEditor({ employeeId, department, jobT
           setDept("");
           setTitle("");
         }
-        setMessage({ tone: "ok", text: kind === "clear" ? "Cleared. The employee will be asked again." : "Saved." });
+        setMessage({ tone: "ok", text: kind === "clear" ? "Cleared." : "Saved." });
         router.refresh();
       }
     } catch {
@@ -51,7 +51,7 @@ export default function EmployeeWorkProfileEditor({ employeeId, department, jobT
             Currently <strong>{jobTitle ?? "no role"}</strong> in <strong>{department ?? "no department"}</strong>
           </>
         ) : (
-          <span className="text-slate-500">Not given yet. The employee is asked for it each time they open My Page or the app.</span>
+          <span className="text-slate-500">Not set yet. Only an admin can set the department and role; the employee sees them but can't change them.</span>
         )}
       </p>
       <div className="grid gap-2 sm:grid-cols-2">
