@@ -13,7 +13,7 @@ import { istDateKey } from "@/lib/istTime";
 import { requireMobileUser } from "@/lib/mobileAuth";
 import { trackingTokenMatches } from "@/lib/trackingToken";
 import { logAttendanceEvent } from "@/lib/attendanceEvents";
-import { checkOutForLeavingOffice } from "@/lib/autoCheckout";
+import { checkOutForLeavingOffice, LEFT_OFFICE_CHECKOUT_AFTER_MS } from "@/lib/autoCheckout";
 import { MAX_STREAK_GAP_MS, GRACE_PERIOD_MS, STREAK_LENGTH, MAX_RELIABLE_ACCURACY_M, computePauseIntervals } from "@/lib/pauseReplay";
 import {
   findOpenSegment,
@@ -73,6 +73,32 @@ async function evaluateRangeStreak(
 }
 
 /**
+ * When the current unbroken stretch outside `target` began (this ping is outside): walks back through the recent
+ * precise pings while each is outside and no gap between them is wider than MAX_STREAK_GAP_MS — a missing stretch of
+ * pings ends the run, same as for the 3-reading streak. Returns the ping's own time when nothing earlier qualifies.
+ */
+async function continuousOutsideSince(
+  userId: string,
+  sinceTimestamp: Date,
+  target: { latitude: number; longitude: number; radiusMeters: number },
+  ping: { latitude: number; longitude: number; timestamp: Date },
+): Promise<Date> {
+  const prior = await prisma.locationPing.findMany({
+    where: { userId, isTrail: false, accuracy: { lte: MAX_RELIABLE_ACCURACY_M }, timestamp: { gte: sinceTimestamp, lt: ping.timestamp } },
+    orderBy: { timestamp: "desc" },
+    take: 60,
+    select: { latitude: true, longitude: true, timestamp: true },
+  });
+  let start = ping.timestamp;
+  for (const p of prior) {
+    if (start.getTime() - p.timestamp.getTime() > MAX_STREAK_GAP_MS) break;
+    if (haversineDistanceMeters(p.latitude, p.longitude, target.latitude, target.longitude) <= target.radiusMeters) break;
+    start = p.timestamp;
+  }
+  return start;
+}
+
+/**
  * The geofence target for a WFH/OFFICE employee's session — not just at
  * check-in. A WFH employee who chose "Office" for the day (see
  * /api/kiosk/scan's effectiveWorkMode) needs to keep being checked against
@@ -123,18 +149,23 @@ async function evaluatePauseState(
     const { inRange, confirmed, streakStart } = await evaluateRangeStreak(checkIn.userId, checkIn.timestamp, target, ping);
 
     if (options.checkOutWhenLeft && !inRange && confirmed) {
-      // A permission they applied for (waiting or approved) that covers right now excuses it: the usual
-      // warning and pause rules apply instead.
-      const excused = await prisma.timedPermission.findFirst({
-        where: {
-          attendanceId: checkIn.id,
-          approvalStatus: { in: ["PENDING", "APPROVED"] },
-          startTime: { lte: ping.timestamp },
-          endTime: { gte: ping.timestamp },
-        },
-        select: { id: true },
-      });
-      if (!excused && (await checkOutForLeavingOffice(checkIn, streakStart))) return { checkedOut: true };
+      // Checked out only after LEFT_OFFICE_CHECKOUT_AFTER_MS continuously outside (the usual warning and pause run
+      // in the meantime). The check-out is recorded where that time outside began.
+      const outSince = await continuousOutsideSince(checkIn.userId, checkIn.timestamp, target, ping);
+      if (ping.timestamp.getTime() - outSince.getTime() >= LEFT_OFFICE_CHECKOUT_AFTER_MS) {
+        // A permission they applied for (waiting or approved) that covers right now excuses it: the usual
+        // warning and pause rules apply instead.
+        const excused = await prisma.timedPermission.findFirst({
+          where: {
+            attendanceId: checkIn.id,
+            approvalStatus: { in: ["PENDING", "APPROVED"] },
+            startTime: { lte: ping.timestamp },
+            endTime: { gte: ping.timestamp },
+          },
+          select: { id: true },
+        });
+        if (!excused && (await checkOutForLeavingOffice(checkIn, outSince))) return { checkedOut: true };
+      }
     }
 
     const openPause = await prisma.attendancePause.findFirst({
@@ -172,7 +203,9 @@ async function evaluatePauseState(
           await sendPushNotification(
             checkIn.userId,
             "You've left your work area",
-            "Return within 5 minutes or your working time will be paused.",
+            options.checkOutWhenLeft
+              ? "Return within 5 minutes or your working time will be paused. After 20 minutes away you'll be checked out."
+              : "Return within 5 minutes or your working time will be paused.",
           );
         }
       }

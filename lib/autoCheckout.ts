@@ -12,11 +12,14 @@ export const AUTO_CHECKOUT_WARN_AFTER_MS = 10 * 60 * 1000;
 /** How long after that push, with no response, they are checked out automatically. */
 export const AUTO_CHECKOUT_GRACE_MS = 5 * 60 * 1000;
 
+/** An OFFICE employee is checked out once they have been outside the office area this long without a break. */
+export const LEFT_OFFICE_CHECKOUT_AFTER_MS = 20 * 60 * 1000;
+
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 
 /**
- * An OFFICE employee left the office area with no permission for it (3 confirmed readings outside): check them out, at
- * the time of the first of those readings, so the time away is not counted as work. They can check in again once they
+ * An OFFICE employee left the office area with no permission for it and stayed away LEFT_OFFICE_CHECKOUT_AFTER_MS: check them out, at
+ * the time they left (the first reading outside), so the time away is not counted as work. They can check in again once they
  * are back, which records the gap as a break (see the "Check in again" flow in /api/kiosk/scan). Returns false when
  * the day's check-out slot was already taken. Never throws.
  */
@@ -41,13 +44,13 @@ export async function checkOutForLeavingOffice(c: { id: string; userId: string; 
     attendanceId: c.id,
     kind: "AUTO_CHECKOUT",
     actor: "SYSTEM",
-    summary: `Checked out automatically at ${formatIstTime(at)}: the employee left the office area with no permission (3 location readings in a row outside it). The check-out is recorded at the first of those readings. They can check in again when they are back.`,
+    summary: `Checked out automatically at ${formatIstTime(at)}: the employee had been outside the office area for ${Math.round(LEFT_OFFICE_CHECKOUT_AFTER_MS / 60000)} minutes with no permission. The check-out is recorded at the moment they left. They can check in again when they are back.`,
     detail: { trigger: "LEFT_AREA", recordedAt: at.toISOString(), checkInAt: c.timestamp.toISOString() },
   });
   await sendPushNotification(
     c.userId,
     "You were checked out",
-    "You left the office area without a permission, so you were checked out. Check in again when you are back at the office.",
+    "You were away from the office area for 20 minutes without a permission, so you were checked out. Check in again when you are back at the office.",
   );
   return true;
 }
