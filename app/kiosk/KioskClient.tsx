@@ -36,7 +36,7 @@ type Result =
   | { status: "idle" }
   // `retry` adds a "Try again" button to the notice for problems the person
   // can fix on the spot (location/camera), replaying the action they pressed.
-  | { status: "error"; message: string; retry?: "CHECK_IN" | "CHECK_OUT" };
+  | { status: "error"; message: string; retry?: "CHECK_IN" | "CHECK_OUT" | "RESUME" };
 
 type OfficeLocationInfo = {
   name: string;
@@ -55,6 +55,8 @@ type EmployeeStatus = {
   checkedOut: boolean;
   checkInAt?: string | null;
   checkOutPhotoRequired?: boolean;
+  /** Checked out earlier today, not used yet, shift not over: "Check in again" is offered. */
+  canResume?: boolean;
   /** Present only for someone who hasn't checked in: a check-in right now would be late by this much. */
   lateWarning?: { minutes: number; leaveType: "PERMISSION" | "HALF_DAY" } | null;
   onLeaveToday?: boolean;
@@ -97,7 +99,7 @@ function formatElapsed(ms: number): string {
   return h > 0 ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}m`;
 }
 
-type Notice = { tone: "info" | "done" | "warn" | "error"; icon: LucideIcon; message: string; retry?: "CHECK_IN" | "CHECK_OUT" };
+type Notice = { tone: "info" | "done" | "warn" | "error"; icon: LucideIcon; message: string; retry?: "CHECK_IN" | "CHECK_OUT" | "RESUME" };
 
 const NOTICE_STYLE: Record<Notice["tone"], string> = {
   info: "bg-primary/[0.08] border-primary/25 text-[#8a4a10]",
@@ -342,7 +344,7 @@ export default function KioskClient({ orgSlug }: { orgSlug?: string }) {
 
   const submit = useCallback(
     async (
-      action: "CHECK_IN" | "CHECK_OUT",
+      action: "CHECK_IN" | "CHECK_OUT" | "RESUME",
       photo?: string,
       coords?: { latitude: number; longitude: number; accuracy?: number },
     ) => {
@@ -395,7 +397,7 @@ export default function KioskClient({ orgSlug }: { orgSlug?: string }) {
           setPin("");
           setTimeout(() => setResult({ status: "idle" }), 4000);
         } else if (data.id) {
-          if (action === "CHECK_IN") {
+          if (action === "CHECK_IN" || action === "RESUME") {
             // This page is for a shared kiosk, which stays behind in the office when people walk out, so it only
             // tracks a work-from-home employee on their own laptop. Everyone else is tracked from My Page (signed in
             // on their own device) or the Inzivo app.
@@ -441,16 +443,18 @@ export default function KioskClient({ orgSlug }: { orgSlug?: string }) {
   const canCheckOut = statusKnown
     ? Boolean(empStatus?.checkedIn && !empStatus.checkedOut) && (!checkOutPhotoRequired || cameraReady)
     : true;
+  // Checked out earlier today and allowed to reopen the day once: the "Check in again" button replaces the other two.
+  const canResumeNow = Boolean(empStatus?.exists && empStatus.checkedIn && empStatus.checkedOut && empStatus.canResume);
   const formReady = employeeCode.trim().length > 0 && pin.length >= 4;
 
   // A problem the person can fix on the spot: show a message with a "Try again" button
   // (kept up longer than the usual 4 seconds so it can actually be read and used).
-  function showFixable(message: string, retry: "CHECK_IN" | "CHECK_OUT") {
+  function showFixable(message: string, retry: "CHECK_IN" | "CHECK_OUT" | "RESUME") {
     setResult({ status: "error", message, retry });
     setTimeout(() => setResult({ status: "idle" }), 10_000);
   }
 
-  async function handleAction(action: "CHECK_IN" | "CHECK_OUT") {
+  async function handleAction(action: "CHECK_IN" | "CHECK_OUT" | "RESUME") {
     if (busy || !formReady) return;
     setResult({ status: "idle" });
     if (action === "CHECK_OUT") {
@@ -469,7 +473,8 @@ export default function KioskClient({ orgSlug }: { orgSlug?: string }) {
       submit(action, photo || undefined);
       return;
     }
-    if (!canCheckIn) return;
+    // Check in and "check in again" both need a photo and a location; only the gate differs.
+    if (action === "RESUME" ? !(canResumeNow && cameraReady) : !canCheckIn) return;
     const photo = cameraRef.current?.capture();
     if (!photo) {
       showFixable(
@@ -578,13 +583,14 @@ export default function KioskClient({ orgSlug }: { orgSlug?: string }) {
     if (e.key !== "Enter") return;
     e.preventDefault();
     // Enter does whichever action is currently open for this person.
-    if (canCheckOut && !canCheckIn) void handleAction("CHECK_OUT");
+    if (canResumeNow) void handleAction("RESUME");
+    else if (canCheckOut && !canCheckIn) void handleAction("CHECK_OUT");
     else void handleAction("CHECK_IN");
   }
 
   const firstName = empStatus?.name?.split(" ")[0];
   const isWorking = Boolean(empStatus?.exists && empStatus.checkedIn && !empStatus.checkedOut);
-  const isDone = Boolean(empStatus?.exists && empStatus.checkedIn && empStatus.checkedOut);
+  const isDone = Boolean(empStatus?.exists && empStatus.checkedIn && empStatus.checkedOut && !empStatus.canResume);
 
   // Hours worked so far — plain elapsed time since check-in (the kiosk lookup doesn't
   // carry pause data, so this isn't reduced by time spent outside the area).
@@ -606,6 +612,12 @@ export default function KioskClient({ orgSlug }: { orgSlug?: string }) {
           ? new Date(empStatus.checkInAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
           : "earlier"
       }. Don't forget to check out.`,
+    });
+  } else if (canResumeNow) {
+    notices.push({
+      tone: "info",
+      icon: Info,
+      message: `${firstName ?? "You"} checked out earlier today. Use "Check in again" to continue: the time away is recorded as a break.`,
     });
   } else if (isDone) {
     notices.push({
@@ -859,7 +871,7 @@ export default function KioskClient({ orgSlug }: { orgSlug?: string }) {
                 <p className="truncate text-[15px] font-medium text-foreground">Hi {firstName ?? "there"}</p>
                 <p className="mt-0.5 text-xs text-muted">
                   {empStatus.workMode ? WORK_MODE_LABEL[empStatus.workMode] : ""}
-                  {isWorking ? " · Working" : isDone ? " · Done for today" : " · Not checked in yet"}
+                  {isWorking ? " · Working" : canResumeNow ? " · Checked out" : isDone ? " · Done for today" : " · Not checked in yet"}
                 </p>
               </div>
               {sinceCheckIn && (
@@ -952,6 +964,18 @@ export default function KioskClient({ orgSlug }: { orgSlug?: string }) {
           )}
 
           <div className="flex flex-col gap-2">
+            {canResumeNow ? (
+              <button
+                type="button"
+                onClick={() => handleAction("RESUME")}
+                disabled={busy || !formReady || !cameraReady}
+                className="flex h-[50px] items-center justify-center gap-2.5 rounded-2xl bg-primary px-4 text-base font-medium text-white shadow-[0_10px_20px_-10px_rgba(240,100,0,0.8)] transition-all duration-200 enabled:hover:-translate-y-0.5 enabled:hover:bg-primary-dark enabled:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none"
+              >
+                {busy ? <Loader2 className="h-[19px] w-[19px] animate-spin" /> : <LogIn className="h-[19px] w-[19px]" />}
+                {busy ? "Processing…" : "Check in again"}
+              </button>
+            ) : (
+              <>
             <button
               type="button"
               onClick={() => handleAction("CHECK_IN")}
@@ -970,6 +994,8 @@ export default function KioskClient({ orgSlug }: { orgSlug?: string }) {
               <LogOut className="h-[19px] w-[19px]" />
               {busy ? "Processing…" : "Check out"}
             </button>
+              </>
+            )}
           </div>
 
           <p className="flex items-center justify-center gap-1.5 text-[11px] text-muted">

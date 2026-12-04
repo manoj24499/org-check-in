@@ -153,6 +153,8 @@ export async function GET(req: NextRequest) {
       reason: r.reason,
       status: r.status,
       reviewNote: r.reviewNote,
+      // Leave the admin entered for the employee can't be cancelled from the phone (the cancel route refuses it).
+      markedByAdmin: r.markedByAdmin,
     })),
     balances,
   });
