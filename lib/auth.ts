@@ -128,7 +128,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (!user.pinLookupHash) backfillPinLookupHash(user.id, user.organizationId, pin);
 
         // Only after the PIN is right, so a stranger guessing PINs can't raise "new browser" alerts.
-        const browserId = cleanBrowserId(credentials?.browserId);
+        // Skipped on a development server (`next dev`, NODE_ENV is not "production"): localhost and the live site keep
+        // separate browser ids, so testing on both against the same database would ask for approval on every switch.
+        // Decided by NODE_ENV, not the Host header, so a live request can't switch it off. Such a sign-in carries no
+        // browser id, so it also never claims the registration or signs the live browser out.
+        const browserId = process.env.NODE_ENV === "production" ? cleanBrowserId(credentials?.browserId) : null;
         const allowed = await checkBrowser(user, browserId, browserLabel(request.headers.get("user-agent")));
         if (!allowed) throw new BrowserNotApproved();
 

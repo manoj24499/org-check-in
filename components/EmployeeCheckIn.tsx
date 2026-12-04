@@ -237,12 +237,22 @@ export default function EmployeeCheckIn({ employeeCode, firstName, requests, foo
     lastFieldNow.current = fieldNow;
   }, [fieldNow, router]);
 
-  // Field worker, checked in: refresh the status every 30 s so the Office / Field label follows the server's switch.
+  // Checked in: re-read the status every 30 s, and whenever the tab comes back into view. The server can end the
+  // session without this page knowing (auto check-out at shift end, a check-out from the kiosk or the phone app), and
+  // without this the timer kept running and Check out answered "already checked out" until a manual refresh. For
+  // Field workers it also makes the Office / Field label follow the server's switch.
   useEffect(() => {
-    if (workMode !== "FIELD" || !isWorking) return;
+    if (!isWorking) return;
     const id = setInterval(() => void loadStatus(), 30_000);
-    return () => clearInterval(id);
-  }, [workMode, isWorking, loadStatus]);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void loadStatus();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [isWorking, loadStatus]);
 
   // The first press turns the card to the camera; the next press takes the photo and sends it.
   function press(action: Action) {
@@ -349,6 +359,25 @@ export default function EmployeeCheckIn({ employeeCode, firstName, requests, foo
       });
       const data = (await res.json().catch(() => ({}))) as { id?: string; error?: string; trackingToken?: string };
       if (!res.ok || !data.id) {
+        // The page was out of date (the server already ended or started the session): bring it up to date so the
+        // timer and buttons match, instead of leaving the employee to refresh by hand.
+        if (res.status === 409 && /already checked|before you can check out/i.test(data.error ?? "")) {
+          if (action === "CHECK_OUT") {
+            stopTracking();
+            setTracking(false);
+          }
+          backToMap();
+          await loadStatus();
+          router.refresh();
+          setNotice({
+            tone: "error",
+            message:
+              action === "CHECK_OUT"
+                ? "You were already checked out (the session ended earlier), so this page has been updated."
+                : (data.error ?? "Your status has been updated."),
+          });
+          return;
+        }
         fail(data.error ?? `Something went wrong (error ${res.status}). Please try again.`, action);
         return;
       }
