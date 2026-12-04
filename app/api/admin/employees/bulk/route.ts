@@ -29,8 +29,7 @@ const bulkCreateSchema = z.array(
       homeLatitude: z.coerce.number().min(-90).max(90).optional(),
       homeLongitude: z.coerce.number().min(-180).max(180).optional(),
       homeRadiusMeters: z.coerce.number().min(1).max(100_000).optional(),
-      // Optional department / role (free text). Only an admin sets them; they can also be added later on the employee's page.
-      department: z.string().max(80).optional().transform((v) => (v ? cleanWorkField(v) ?? undefined : undefined)),
+      // Optional role (free text). Only an admin sets it; it can also be added later on the employee's page.
       jobTitle: z.string().max(80).optional().transform((v) => (v ? cleanWorkField(v) ?? undefined : undefined)),
     })
     .refine(
@@ -148,7 +147,6 @@ export async function POST(req: NextRequest) {
               organizationId: admin.organizationId,
               name: empData.name,
               email: empData.email,
-              department: empData.department ?? null,
               jobTitle: empData.jobTitle ?? null,
               role: "EMPLOYEE",
               employeeCode,

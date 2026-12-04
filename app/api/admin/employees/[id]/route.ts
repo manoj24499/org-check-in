@@ -21,7 +21,7 @@ const actionSchema = z.object({
     "set-active",
     // Set, correct or clear the employee's date of birth (they can only give it once themselves).
     "set-date-of-birth",
-    // Set, correct or clear the employee's department and job title.
+    // Set, correct or clear the employee's role (job title).
     "set-work-profile",
     // Correct the name and/or email given at creation (single add or bulk upload).
     "update-details",
@@ -43,7 +43,6 @@ const actionSchema = z.object({
   // "YYYY-MM-DD" for "set-date-of-birth"; null clears it.
   dateOfBirth: z.string().nullable().optional(),
   // For "set-work-profile"; null (or empty) clears that value.
-  department: z.string().nullable().optional(),
   jobTitle: z.string().nullable().optional(),
   // For "update-details"; either may be omitted to leave it unchanged.
   name: z.string().trim().min(1).max(120).transform(formatPersonName).optional(),
@@ -170,20 +169,14 @@ export async function PATCH(
   }
 
   if (parsed.data.action === "set-work-profile") {
-    const { department: rawDept, jobTitle: rawTitle } = parsed.data;
-    if (rawDept === undefined && rawTitle === undefined) return NextResponse.json({ error: "Nothing to update." }, { status: 400 });
-    const data: { department?: string | null; jobTitle?: string | null } = {};
-    for (const [key, raw] of [["department", rawDept], ["jobTitle", rawTitle]] as const) {
-      if (raw === undefined) continue;
-      if (raw === null || raw.trim() === "") {
-        data[key] = null;
-        continue;
-      }
-      const cleaned = cleanWorkField(raw);
-      if (!cleaned) return NextResponse.json({ error: `Enter a ${key === "department" ? "department" : "role"} of 2 to 80 characters.` }, { status: 400 });
-      data[key] = cleaned;
+    const { jobTitle: rawTitle } = parsed.data;
+    if (rawTitle === undefined) return NextResponse.json({ error: "Nothing to update." }, { status: 400 });
+    let jobTitle: string | null = null;
+    if (rawTitle !== null && rawTitle.trim() !== "") {
+      jobTitle = cleanWorkField(rawTitle);
+      if (!jobTitle) return NextResponse.json({ error: "Enter a role of 2 to 80 characters." }, { status: 400 });
     }
-    await prisma.user.update({ where: { id }, data });
+    await prisma.user.update({ where: { id }, data: { jobTitle } });
     return NextResponse.json({ ok: true });
   }
 

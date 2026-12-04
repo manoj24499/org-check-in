@@ -27,7 +27,6 @@ interface SubmittedRow {
   homeLatitude?: number;
   homeLongitude?: number;
   homeRadiusMeters?: number;
-  department?: string;
   jobTitle?: string;
 }
 
@@ -69,7 +68,7 @@ function downloadBlob(filename: string, content: string) {
  * in that same order, so index-zipping the two arrays here is safe.
  */
 function downloadCredentialsCsv(rows: SubmittedRow[], created: CreatedEmployee[]) {
-  const header = ["Name", "Email", "WorkMode", "HomeLatitude", "HomeLongitude", "HomeRadius", "Department", "Role", "EmployeeID", "PIN"];
+  const header = ["Name", "Email", "WorkMode", "HomeLatitude", "HomeLongitude", "HomeRadius", "Role", "EmployeeID", "PIN"];
   const lines = [header.join(",")];
   rows.forEach((row, i) => {
     const c = created[i];
@@ -81,7 +80,6 @@ function downloadCredentialsCsv(rows: SubmittedRow[], created: CreatedEmployee[]
         toCsvField(row.homeLatitude),
         toCsvField(row.homeLongitude),
         toCsvField(row.homeRadiusMeters),
-        toCsvField(row.department),
         toCsvField(row.jobTitle),
         toCsvField(c?.employeeCode),
         toCsvField(c?.pin),
@@ -98,7 +96,6 @@ const FORMAT_COLUMNS: { column: string; required: string; example: string; notes
   { column: "HomeLatitude", required: "WFH / HYBRID", example: "12.9716", notes: "Between -90 and 90" },
   { column: "HomeLongitude", required: "WFH / HYBRID", example: "77.5946", notes: "Between -180 and 180" },
   { column: "HomeRadius", required: "Optional", example: "75", notes: "Meters (default 50; 100 for HYBRID)" },
-  { column: "Department", required: "Optional", example: "Engineering", notes: "Optional; can be set later on the employee page" },
   { column: "Role", required: "Optional", example: "Developer", notes: "Job title. Optional; can be set later on the employee page" },
 ];
 
@@ -171,7 +168,6 @@ export default function BulkAddEmployeeForm() {
       homeLatitude: r.homeLatitude,
       homeLongitude: r.homeLongitude,
       homeRadiusMeters: r.homeRadiusMeters,
-      department: r.department,
       jobTitle: r.jobTitle,
     }));
 

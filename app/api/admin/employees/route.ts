@@ -33,8 +33,7 @@ const createSchema = z.object({
   // HYBRID need the home location; HYBRID also needs the organization's
   // office location to exist — a hybrid employee checks in at either.
   workMode: z.enum(["OFFICE", "WFH", "FIELD", "HYBRID"]).optional(),
-  // Optional department / role (free text). Only an admin sets them; they can also be added later on the employee's page.
-  department: z.string().max(80).optional().transform((v) => (v ? cleanWorkField(v) ?? undefined : undefined)),
+  // Optional role (free text). Only an admin sets it; it can also be added later on the employee's page.
   jobTitle: z.string().max(80).optional().transform((v) => (v ? cleanWorkField(v) ?? undefined : undefined)),
   homeLatitude: z.number().min(-90).max(90).optional(),
   homeLongitude: z.number().min(-180).max(180).optional(),
@@ -194,7 +193,6 @@ export async function POST(req: NextRequest) {
         organizationId: admin.organizationId,
         name: parsed.data.name,
         email: parsed.data.email,
-        department: parsed.data.department ?? null,
         jobTitle: parsed.data.jobTitle ?? null,
         role: "EMPLOYEE",
         employeeCode,

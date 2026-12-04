@@ -77,7 +77,7 @@ export default async function MyPage() {
         workSegments: { select: { mode: true, heading: true, startedAt: true, endedAt: true } },
       },
     }),
-    safe("user", prisma.user.findUnique({ where: { id: userId }, select: { workMode: true, name: true, dateOfBirth: true, department: true, jobTitle: true } }), null),
+    safe("user", prisma.user.findUnique({ where: { id: userId }, select: { workMode: true, name: true, dateOfBirth: true, jobTitle: true } }), null),
     safe("calendar days", getCalendarSpecialDays(userId, orgId), {}),
     safe("leave balances", getLeaveBalances(userId, orgId), []),
     safe("leave requests", prisma.timeOffRequest.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 8 }), []),
@@ -143,8 +143,8 @@ export default async function MyPage() {
   const chrono = [...records].reverse();
   const displayName = formatPersonName(session.user.name ?? "");
   const firstName = displayName.split(/\s+/)[0] || "there";
-  // Department and role are set by the admin only; the employee just sees them under their name.
-  const roleLine = [me?.jobTitle, me?.department].filter(Boolean).join(" · ") || null;
+  // The role is set by the admin only; the employee just sees it under their name.
+  const roleLine = me?.jobTitle || null;
 
   // ---- pair each check-in with the next check-out ----
   const hoursByDay = new Map<string, number>();

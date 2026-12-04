@@ -23,7 +23,7 @@ export default async function EmployeesPage() {
   // handled by EmployeeTable itself against GET /api/admin/employees,
   // which shares this same page size (see lib/pagination.ts) and where
   // clause shape.
-  const [employees, total, shifts, org, activeCount, departmentRows] = await Promise.all([
+  const [employees, total, shifts, org, activeCount] = await Promise.all([
     prisma.user.findMany({
       where: { organizationId, role: "EMPLOYEE" },
       // Join order (oldest first) rather than alphabetical — employeeCode
@@ -52,10 +52,7 @@ export default async function EmployeesPage() {
       select: { isTrial: true, trialEndsAt: true, planTier: true },
     }),
     prisma.user.count({ where: { organizationId, role: "EMPLOYEE", active: true } }),
-    // Departments already in use, offered as suggestions in the Add Employee form.
-    prisma.user.findMany({ where: { organizationId, department: { not: null } }, distinct: ["department"], select: { department: true }, take: 50 }),
   ]);
-  const departments = departmentRows.map((u) => u.department!).sort((x, y) => x.localeCompare(y));
   // Free-trial orgs are capped (see checkTrialEmployeeLimit); say so up front instead of at the 6th add.
   const onTrial = org ? trialState(org).onTrial : false;
   const atLimit = activeCount >= TRIAL_EMPLOYEE_LIMIT;
@@ -76,7 +73,7 @@ export default async function EmployeesPage() {
         actions={
           <>
             <BulkAddEmployeeForm />
-            <AddEmployeeForm shifts={shifts} departments={departments} />
+            <AddEmployeeForm shifts={shifts} />
           </>
         }
       />
