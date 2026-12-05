@@ -49,13 +49,13 @@ export default function DobPrompt() {
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
 
   return createPortal(
-    <div className="mp mp-modal" style={{ minHeight: 0, background: "rgba(26,21,18,0.55)" }}>
+    <div className="mp mp-modal" style={{ minHeight: 0, background: "var(--mp-scrim)" }}>
       <form className="mp-dialog" onSubmit={submit} aria-label="Add your date of birth">
         <span style={{ width: 48, height: 48, borderRadius: 999, background: "var(--mp-primary-muted)", color: "var(--mp-primary-dark)", display: "flex", alignItems: "center", justifyContent: "center" }}>
           <Cake size={24} />
         </span>
         <h2>When&apos;s your birthday?</h2>
-        <p style={{ margin: 0, color: "#6f6259", fontSize: 14 }}>
+        <p style={{ margin: 0, color: "var(--mp-text2)", fontSize: 14 }}>
           Please add your date of birth to continue. Teammates will see only the day and month in the upcoming birthdays list, never the year.
         </p>
         <label>
@@ -63,7 +63,7 @@ export default function DobPrompt() {
           <input name="dob" type="date" min="1940-01-01" max={today} required />
         </label>
         {error && (
-          <div role="alert" style={{ padding: "10px 14px", borderRadius: 8, background: "rgba(179,69,63,0.1)", color: "#b3453f", fontSize: 14 }}>
+          <div role="alert" style={{ padding: "10px 14px", borderRadius: 8, background: "var(--mp-danger-muted)", color: "var(--mp-danger)", fontSize: 14 }}>
             {error}
           </div>
         )}

@@ -5,6 +5,7 @@ import { signOut } from "next-auth/react";
 import { CalendarDays, ChartPie, Clock, Home, LogOut } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import ChangePinButton from "@/components/ChangePinButton";
+import MyPageThemeToggle from "@/components/mypage/MyPageThemeToggle";
 
 const LINKS = [
   { id: "today", label: "Today", anim: "hop", Icon: Home },
@@ -107,6 +108,7 @@ export default function MyPageSidebar({ name, initials, employeeCode }: { name: 
         <div className="side-foot">
           <span className="side-heading">Account</span>
           <ChangePinButton variant="side" />
+          <MyPageThemeToggle />
           <button type="button" className="side-link" onClick={() => signOut({ callbackUrl: "/login/employee" })}>
             <span className="ico ico-nudge">
               <LogOut size={19} strokeWidth={1.9} aria-hidden />

@@ -2,6 +2,7 @@ import { auth } from "@/lib/auth";
 import Providers from "@/components/Providers";
 import TabSecurity from "@/components/TabSecurity";
 import MyPageSidebar from "@/components/mypage/MyPageSidebar";
+import MyPageThemeScript from "@/components/mypage/MyPageThemeScript";
 import { formatPersonName } from "@/lib/textFormat";
 import "./mypage.css";
 
@@ -18,6 +19,8 @@ export default async function MyPageLayout({ children }: { children: React.React
 
   return (
     <Providers>
+      {/* Pre-paint theme: sets data-mp-theme on <html> so a dark-mode employee never sees a light flash. */}
+      <MyPageThemeScript />
       <TabSecurity />
       <div className="mp" style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start" }}>
         <div className="page-bg" aria-hidden="true">

@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
 
 const WORK_MODE_LABEL: Record<string, string> = { OFFICE: "Office", WFH: "WFH", FIELD: "Field", HYBRID: "Hybrid" };
 const LEAVE_LABEL: Record<string, string> = { CASUAL: "Casual", SICK: "Sick", EARNED: "Earned" };
-const LEAVE_COLOR: Record<string, string> = { CASUAL: "#1a1512", SICK: "#ef6c00", EARNED: "#2e6f52" };
+const LEAVE_COLOR: Record<string, string> = { CASUAL: "var(--mp-ink)", SICK: "#ef6c00", EARNED: "#2e6f52" };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const DAY_MS = 24 * 3600_000;
 
@@ -485,7 +485,7 @@ export default async function MyPage() {
       </div>
 
       <LeavePanel
-        rings={balances.map((b) => ({ name: LEAVE_LABEL[b.type] ?? b.type, used: b.used, quota: b.quota, color: LEAVE_COLOR[b.type] ?? "#1a1512" }))}
+        rings={balances.map((b) => ({ name: LEAVE_LABEL[b.type] ?? b.type, used: b.used, quota: b.quota, color: LEAVE_COLOR[b.type] ?? "var(--mp-ink)" }))}
         pendingLeave={pendingLeave ? `${fmtDateOnly(pendingLeave.startDate)}${pendingLeave.days > 1 ? `–${fmtDateOnly(pendingLeave.endDate)}` : ""} · ${LEAVE_LABEL[pendingLeave.type] ?? pendingLeave.type}` : null}
         permissionsApproved={permissions.filter((p) => p.approvalStatus === "APPROVED" && p.startTime >= monthStart).length}
         overtimePending={overtime.filter((o) => o.status === "PENDING").length}

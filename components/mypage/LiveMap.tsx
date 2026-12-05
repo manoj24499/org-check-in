@@ -141,7 +141,7 @@ export default function LiveMap({ office, focus, active }: { office: Office | nu
       <span
         style={{
           position: "absolute", left: 10, bottom: 22, zIndex: 1000, padding: "3px 10px", borderRadius: 999, fontSize: 12,
-          background: "rgba(255,255,255,0.92)", border: "1px solid rgba(26,21,18,0.12)", color: problem ? "#b3453f" : "#1a1512",
+          background: "var(--mp-side)", border: "1px solid var(--mp-border)", color: problem ? "var(--mp-danger)" : "var(--mp-text)",
         }}
       >
         {problem ?? (fix ? `Live Location · Accurate to ${Math.round(fix.accuracy)} m` : "Finding your location…")}

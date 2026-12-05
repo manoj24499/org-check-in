@@ -17,6 +17,20 @@
   --mp-text: #1a1512;
   --mp-text2: #6f6259;
   --mp-text3: #a0938b;
+  --mp-primary-hover: #c25200;
+  /* Roles that were hard-coded colours; remapped in the dark theme below. */
+  --mp-ink: #1a1512;
+  --mp-solid: #ffffff;
+  --mp-side: rgba(255, 255, 255, 0.82);
+  --mp-nav: rgba(255, 255, 255, 0.96);
+  --mp-ncard-unread: #fffaf4;
+  --mp-warn-text: #7a5a07;
+  --mp-track: #f4f1ed;
+  --mp-line: rgba(26, 21, 18, 0.25);
+  --mp-seg: #cfc5bd;
+  --mp-dialog-border: rgba(26, 21, 18, 0.2);
+  --mp-input-bg: #fbf9f7;
+  --mp-scrim: rgba(26, 21, 18, 0.55);
   position: relative;
   background: var(--mp-page);
   color: var(--mp-text);
@@ -75,7 +89,7 @@
 .mp .btn:active:not(:disabled) { transform: scale(0.98); }
 .mp .btn:disabled { cursor: not-allowed; opacity: 0.45; }
 .mp .btn-primary { background: var(--mp-primary); border: 1px solid var(--mp-primary); color: #fff; }
-.mp .btn-primary:hover:not(:disabled) { background: var(--mp-primary-dark); box-shadow: 0 0 0 4px rgba(239, 108, 0, 0.12); }
+.mp .btn-primary:hover:not(:disabled) { background: var(--mp-primary-hover); box-shadow: 0 0 0 4px rgba(239, 108, 0, 0.12); }
 .mp .btn-outline { background: transparent; border: 1px solid var(--mp-primary); color: var(--mp-primary-dark); }
 .mp .btn-outline:hover:not(:disabled) { background: var(--mp-primary-muted); box-shadow: 0 0 0 4px rgba(239, 108, 0, 0.08); }
 
@@ -96,12 +110,12 @@
 .mp .side-wrap { position: sticky; top: 0; width: 272px; flex: none; height: 100vh; min-height: 640px; z-index: 20; }
 .mp .side {
   position: absolute; inset: 0; box-sizing: border-box; overflow-y: auto;
-  padding: 24px 16px; background: rgba(255, 255, 255, 0.82); backdrop-filter: blur(10px); border-right: 1px solid var(--mp-border);
+  padding: 24px 16px; background: var(--mp-side); backdrop-filter: blur(10px); border-right: 1px solid var(--mp-border);
   display: flex; flex-direction: column; gap: 20px;
 }
 .mp .side-brand { display: flex; align-items: center; gap: 10px; padding: 0 8px; height: 32px; flex-shrink: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
 .mp .side-profile { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 12px; background: var(--mp-primary-muted); border: 1px solid var(--mp-border); flex-shrink: 0; }
-.mp .side-avatar { width: 44px; height: 44px; flex-shrink: 0; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-weight: 700; background: #fff; color: var(--mp-primary-dark); box-shadow: 0 0 0 2px var(--mp-primary); }
+.mp .side-avatar { width: 44px; height: 44px; flex-shrink: 0; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-weight: 700; background: var(--mp-solid); color: var(--mp-primary-dark); box-shadow: 0 0 0 2px var(--mp-primary); }
 .mp .side-nav { display: flex; flex-direction: column; gap: 4px; flex-grow: 1; }
 .mp .side-foot { display: flex; flex-direction: column; gap: 4px; padding-top: 12px; border-top: 1px solid var(--mp-border); }
 .mp .side-heading { padding: 0 12px 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--mp-text3); }
@@ -142,7 +156,7 @@
   .mp .side-foot .lbl { display: none; }
   .mp .side-nav {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; flex-direction: row; justify-content: space-around; gap: 0;
-    padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: rgba(255, 255, 255, 0.96); backdrop-filter: blur(10px); border-top: 1px solid var(--mp-border);
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: var(--mp-nav); backdrop-filter: blur(10px); border-top: 1px solid var(--mp-border);
   }
   .mp .side-nav .ico { width: 32px; height: 32px; }
   .mp .side-foot .ico { background: transparent; }
@@ -170,24 +184,24 @@
 @media (max-width: 900px) { .mp .blob { filter: blur(50px); } }
 
 /* Request dialogs */
-.mp-modal { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(26, 21, 18, 0.55); }
-.mp-dialog { width: 100%; max-width: 420px; max-height: 92vh; overflow: auto; background: #fff; border-radius: 14px; padding: 24px; color: #1a1512; font-family: inherit; font-size: 15px; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 24px 60px rgba(26, 21, 18, 0.3); }
+.mp-modal { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 16px; background: var(--mp-scrim); }
+.mp-dialog { width: 100%; max-width: 420px; max-height: 92vh; overflow: auto; background: var(--mp-solid); border-radius: 14px; padding: 24px; color: var(--mp-text); font-family: inherit; font-size: 15px; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 24px 60px rgba(26, 21, 18, 0.3); }
 .mp-dialog h2 { margin: 0; font-size: 22px; line-height: 28px; font-weight: 700; }
-.mp-dialog label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #6f6259; }
-.mp-dialog input, .mp-dialog select, .mp-dialog textarea { min-height: 46px; padding: 8px 12px; border-radius: 8px; border: 1px solid rgba(26, 21, 18, 0.2); background: #fbf9f7; font-family: inherit; font-size: 15px; color: #1a1512; text-transform: none; letter-spacing: 0; font-weight: 400; }
+.mp-dialog label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--mp-text2); }
+.mp-dialog input, .mp-dialog select, .mp-dialog textarea { min-height: 46px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--mp-dialog-border); background: var(--mp-input-bg); font-family: inherit; font-size: 15px; color: var(--mp-text); text-transform: none; letter-spacing: 0; font-weight: 400; }
 .mp-dialog textarea { min-height: 84px; resize: vertical; }
 .mp-dialog input:focus, .mp-dialog select:focus, .mp-dialog textarea:focus { outline: 2px solid rgba(239, 108, 0, 0.45); outline-offset: 1px; border-color: #ef6c00; }
 
 /* Notifications: the bell on the greeting card and the side panel it opens. */
-.mp .mp-bell { position: relative; width: 48px; height: 48px; border-radius: 999px; border: 1px solid var(--mp-border); background: #fff; color: var(--mp-text); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease; }
+.mp .mp-bell { position: relative; width: 48px; height: 48px; border-radius: 999px; border: 1px solid var(--mp-border); background: var(--mp-solid); color: var(--mp-text); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease; }
 .mp .mp-bell:hover { background: var(--mp-primary-muted); color: var(--mp-primary-dark); box-shadow: 0 6px 16px rgba(26, 21, 18, 0.12); }
 .mp .mp-bell:active { transform: scale(0.94); }
 .mp .mp-bell:hover svg { animation: mp-ring 0.7s ease; transform-origin: 50% 10%; }
 @keyframes mp-ring { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(16deg); } 45% { transform: rotate(-14deg); } 70% { transform: rotate(8deg); } }
-.mp .mp-bell-badge { position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 999px; background: var(--mp-primary); color: #fff; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; border: 2px solid #fff; }
-.mp-ncard { position: relative; overflow: hidden; background: #fff; border: 1px solid var(--mp-border); border-radius: 12px; margin-bottom: 6px; transition: box-shadow 0.2s ease, border-color 0.2s ease; }
+.mp .mp-bell-badge { position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 999px; background: var(--mp-primary); color: #fff; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; border: 2px solid var(--mp-solid); }
+.mp-ncard { position: relative; overflow: hidden; background: var(--mp-solid); border: 1px solid var(--mp-border); border-radius: 12px; margin-bottom: 6px; transition: box-shadow 0.2s ease, border-color 0.2s ease; }
 .mp-ncard:hover { box-shadow: 0 8px 20px rgba(26, 21, 18, 0.09); }
-.mp-ncard.unread { background: #fffaf4; border-color: rgba(239, 108, 0, 0.28); }
+.mp-ncard.unread { background: var(--mp-ncard-unread); border-color: rgba(239, 108, 0, 0.28); }
 .mp-ncard.unread::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--mp-primary); }
 .mp-notif-head { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: none; border: none; cursor: pointer; font-family: inherit; font-size: 13px; color: inherit; }
 .mp-ntime { flex-shrink: 0; padding: 2px 8px; border-radius: 999px; background: var(--mp-muted); font-size: 11px; font-weight: 600; color: var(--mp-text2); }
@@ -204,7 +218,7 @@
 /* The dropdown under the bell: drawn on the page body, placed from the bell's position. */
 .mp.mp-pop-wrap { position: fixed; inset: 0; z-index: 60; min-height: 0; background: rgba(26, 21, 18, 0.45); backdrop-filter: blur(2px); animation: mp-dim-in 0.18s ease; }
 @keyframes mp-dim-in { from { opacity: 0; } to { opacity: 1; } }
-.mp-pop { position: fixed; width: min(420px, calc(100vw - 24px)); background: #fff; color: #1a1512; border: 1px solid var(--mp-border); border-radius: 14px; box-shadow: 0 24px 60px rgba(26, 21, 18, 0.28); animation: mp-pop-in 0.18s ease; }
+.mp-pop { position: fixed; width: min(420px, calc(100vw - 24px)); background: var(--mp-solid); color: var(--mp-text); border: 1px solid var(--mp-border); border-radius: 14px; box-shadow: 0 24px 60px rgba(26, 21, 18, 0.28); animation: mp-pop-in 0.18s ease; }
 @keyframes mp-pop-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 
 /* Smaller tabs inside the notifications dropdown. */
@@ -216,8 +230,8 @@
 .mp-scroll {
   scrollbar-width: thin; scrollbar-color: rgba(239, 108, 0, 0.4) transparent; overscroll-behavior: contain;
   background:
-    linear-gradient(#fff 30%, rgba(255, 255, 255, 0)) top / 100% 24px no-repeat local,
-    linear-gradient(rgba(255, 255, 255, 0), #fff 70%) bottom / 100% 24px no-repeat local,
+    linear-gradient(var(--mp-solid) 30%, transparent) top / 100% 24px no-repeat local,
+    linear-gradient(transparent, var(--mp-solid) 70%) bottom / 100% 24px no-repeat local,
     radial-gradient(farthest-side at 50% 0, rgba(26, 21, 18, 0.16), transparent) top / 100% 10px no-repeat scroll,
     radial-gradient(farthest-side at 50% 100%, rgba(26, 21, 18, 0.16), transparent) bottom / 100% 10px no-repeat scroll;
 }
@@ -225,3 +239,69 @@
 .mp-scroll::-webkit-scrollbar-track { background: transparent; margin: 4px 0; }
 .mp-scroll::-webkit-scrollbar-thumb { background: rgba(239, 108, 0, 0.32); border-radius: 999px; border: 2px solid transparent; background-clip: padding-box; }
 .mp-scroll::-webkit-scrollbar-thumb:hover { background: rgba(239, 108, 0, 0.6); background-clip: padding-box; }
+
+/* ==========================================================================
+   Dark theme. The theme is the `data-mp-theme` attribute on <html> (set before first paint by
+   components/mypage/MyPageThemeScript.tsx, toggled from components/mypage/MyPageThemeToggle.tsx).
+   Everything above reads the --mp-* variables, so remapping them re-themes the page. The Tailwind-based
+   widgets inside it (Change PIN dialog, logo) read the shared tokens, remapped the same way the admin does.
+   ========================================================================== */
+html[data-mp-theme="dark"] .mp {
+  color-scheme: dark;
+  --mp-page: #17120e;
+  --mp-bg: #1d1712;
+  --mp-surface: #251e18;
+  --mp-muted: #2f2720;
+  --mp-border: rgba(255, 238, 224, 0.12);
+  --mp-primary-dark: #ff9a4d;
+  --mp-primary-hover: #d95f00;
+  --mp-primary-muted: rgba(239, 108, 0, 0.17);
+  --mp-success: #4fc08d;
+  --mp-success-muted: rgba(79, 192, 141, 0.16);
+  --mp-warning: #e3b341;
+  --mp-warning-muted: rgba(227, 179, 65, 0.16);
+  --mp-danger: #ef7b73;
+  --mp-danger-muted: rgba(239, 123, 115, 0.16);
+  --mp-text: #f3ece6;
+  --mp-text2: #bdb0a5;
+  --mp-text3: #8c7f75;
+  --mp-ink: #f3ece6;
+  --mp-solid: #2a221b;
+  --mp-side: rgba(30, 24, 19, 0.86);
+  --mp-nav: rgba(30, 24, 19, 0.96);
+  --mp-ncard-unread: #33241a;
+  --mp-warn-text: #e3b341;
+  --mp-track: #3a3028;
+  --mp-line: rgba(255, 238, 224, 0.3);
+  --mp-seg: #4d4137;
+  --mp-dialog-border: rgba(255, 238, 224, 0.22);
+  --mp-input-bg: #1d1712;
+  --mp-scrim: rgba(0, 0, 0, 0.66);
+
+  /* Shared Tailwind tokens used by widgets rendered inside My Page (same mapping as the admin dark theme). */
+  --background: #17120e;
+  --foreground: #f3ece6;
+  --color-surface: #1d1712;
+  --color-surface-2: #251e18;
+  --color-muted: #bdb0a5;
+  --color-muted-2: #cfc3b8;
+  --color-secondary: #bdb0a5;
+  --color-border: rgba(255, 238, 224, 0.14);
+  --color-border-soft: rgba(255, 238, 224, 0.08);
+  --color-primary-dark: #ff9a4d;
+}
+html[data-mp-theme="dark"] .mp .blob-a { background: rgba(239, 108, 0, 0.2); }
+html[data-mp-theme="dark"] .mp .blob-b { background: rgba(255, 190, 140, 0.05); }
+html[data-mp-theme="dark"] .mp .blob-c { background: rgba(194, 82, 0, 0.18); }
+html[data-mp-theme="dark"] .mp .bubble { border-color: rgba(239, 108, 0, 0.4); }
+html[data-mp-theme="dark"] .mp .card:hover { box-shadow: 0 14px 30px rgba(0, 0, 0, 0.45); }
+html[data-mp-theme="dark"] .mp .toggle button.on,
+html[data-mp-theme="dark"] .mp .tabs button.on { box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45); }
+
+/* Fade the colours when the theme is switched (class is on <html> only while the fade runs). */
+html.mp-theme-fade .mp,
+html.mp-theme-fade .mp *,
+html.mp-theme-fade .mp *::before,
+html.mp-theme-fade .mp *::after {
+  transition: background-color 500ms ease, border-color 500ms ease, color 500ms ease, fill 500ms ease, stroke 500ms ease !important;
+}

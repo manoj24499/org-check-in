@@ -25,7 +25,7 @@ export default function UpcomingBirthdays({ items }: { items: Birthday[] }) {
                 border: b.inDays === 0 ? "1px solid var(--mp-primary)" : "1px solid transparent",
               }}
             >
-              <span style={{ width: 32, height: 32, borderRadius: 999, flexShrink: 0, background: "#fff", color: "var(--mp-primary-dark)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 700 }}>
+              <span style={{ width: 32, height: 32, borderRadius: 999, flexShrink: 0, background: "var(--mp-solid)", color: "var(--mp-primary-dark)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 700 }}>
                 {b.inDays === 0 ? "🎂" : b.initials}
               </span>
               <span style={{ display: "flex", flexDirection: "column", minWidth: 0, lineHeight: 1.25 }}>

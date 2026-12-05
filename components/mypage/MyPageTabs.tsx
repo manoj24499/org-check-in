@@ -104,10 +104,10 @@ function buildCells(ym: string, d: TabsData) {
 
 const CELL: Record<CalCell["kind"], { bg: string; color: string; border: string }> = {
   present: { bg: "var(--mp-success-muted)", color: "var(--mp-success)", border: "transparent" },
-  late: { bg: "var(--mp-warning-muted)", color: "#7a5a07", border: "transparent" },
+  late: { bg: "var(--mp-warning-muted)", color: "var(--mp-warn-text)", border: "transparent" },
   leave: { bg: "var(--mp-primary-muted)", color: "var(--mp-primary-dark)", border: "transparent" },
-  holiday: { bg: "rgba(26,21,18,0.06)", color: "var(--mp-text)", border: "transparent" },
-  today: { bg: "#fff", color: "var(--mp-primary-dark)", border: "var(--mp-primary)" },
+  holiday: { bg: "var(--mp-muted)", color: "var(--mp-text)", border: "transparent" },
+  today: { bg: "var(--mp-solid)", color: "var(--mp-primary-dark)", border: "var(--mp-primary)" },
   off: { bg: "var(--mp-muted)", color: "var(--mp-text2)", border: "transparent" },
   none: { bg: "transparent", color: "var(--mp-text3)", border: "var(--mp-border)" },
   blank: { bg: "transparent", color: "transparent", border: "transparent" },

@@ -129,7 +129,7 @@ export default function RequestButtons({ leaveOptions }: { leaveOptions: LeaveOp
 
       {open &&
         createPortal(
-          <div className="mp mp-modal" style={{ minHeight: 0, background: "rgba(26,21,18,0.55)" }} onMouseDown={(e) => e.target === e.currentTarget && !busy && close()}>
+          <div className="mp mp-modal" style={{ minHeight: 0, background: "var(--mp-scrim)" }} onMouseDown={(e) => e.target === e.currentTarget && !busy && close()}>
             <form className="mp-dialog" onSubmit={submit} aria-label={TITLE[open]}>
               <h2>{TITLE[open]}</h2>
               {open === "leave" ? (
@@ -161,7 +161,7 @@ export default function RequestButtons({ leaveOptions }: { leaveOptions: LeaveOp
                 </>
               ) : open === "overtime" ? (
                 <>
-                  <p style={{ margin: 0, color: "#6f6259", fontSize: 14 }}>
+                  <p style={{ margin: 0, color: "var(--mp-text2)", fontSize: 14 }}>
                     Working past your shift today? Tell us when you expect to finish. You need to be checked in, and you&apos;ll get a reminder before that time.
                   </p>
                   <label>
@@ -175,7 +175,7 @@ export default function RequestButtons({ leaveOptions }: { leaveOptions: LeaveOp
                 </>
               ) : (
                 <>
-                  <p style={{ margin: 0, color: "#6f6259", fontSize: 14 }}>
+                  <p style={{ margin: 0, color: "var(--mp-text2)", fontSize: 14 }}>
                     A short break today (a bank visit, an errand). Time outside your area during it isn&apos;t counted against you. You need to be checked in.
                   </p>
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
@@ -191,12 +191,12 @@ export default function RequestButtons({ leaveOptions }: { leaveOptions: LeaveOp
                 </>
               )}
               {error && (
-                <div role="alert" style={{ padding: "10px 14px", borderRadius: 8, background: "rgba(179,69,63,0.1)", color: "#b3453f", fontSize: 14 }}>
+                <div role="alert" style={{ padding: "10px 14px", borderRadius: 8, background: "var(--mp-danger-muted)", color: "var(--mp-danger)", fontSize: 14 }}>
                   {error}
                 </div>
               )}
               <div style={{ display: "flex", gap: 8 }}>
-                <button type="button" className="btn" style={{ flex: 1, border: "1px solid rgba(26,21,18,0.15)", background: "#fff", color: "#1a1512" }} onClick={close} disabled={busy}>
+                <button type="button" className="btn" style={{ flex: 1, border: "1px solid var(--mp-dialog-border)", background: "var(--mp-solid)", color: "var(--mp-text)" }} onClick={close} disabled={busy}>
                   Cancel
                 </button>
                 <button type="submit" className="btn btn-primary" style={{ flex: 1 }} disabled={busy}>

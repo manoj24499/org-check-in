@@ -4,7 +4,7 @@ export type Tone = "ok" | "wait" | "bad" | "info" | "plain";
 
 export const TONE_STYLE: Record<Tone, { bg: string; color: string }> = {
   ok: { bg: "var(--mp-success-muted)", color: "var(--mp-success)" },
-  wait: { bg: "var(--mp-warning-muted)", color: "#7a5a07" },
+  wait: { bg: "var(--mp-warning-muted)", color: "var(--mp-warn-text)" },
   bad: { bg: "var(--mp-danger-muted)", color: "var(--mp-danger)" },
   info: { bg: "var(--mp-primary-muted)", color: "var(--mp-primary-dark)" },
   plain: { bg: "var(--mp-muted)", color: "var(--mp-text)" },
@@ -36,8 +36,8 @@ function Ring({ r, pct, color }: { r: number; pct: number; color: string }) {
   return (
     <circle
       className="ringarc"
-      cx="84" cy="84" r={r} fill="none" stroke={color} strokeWidth="11" strokeLinecap="round"
-      style={{ ["--c" as string]: c.toFixed(1), ["--off" as string]: off.toFixed(1) }}
+      cx="84" cy="84" r={r} fill="none" strokeWidth="11" strokeLinecap="round"
+      style={{ stroke: color, ["--c" as string]: c.toFixed(1), ["--off" as string]: off.toFixed(1) }}
     />
   );
 }
@@ -55,11 +55,11 @@ export function InsightsRow({ d }: { d: InsightsData }) {
           <div style={{ position: "relative", width: 168, height: 168 }}>
             <svg width="168" height="168" viewBox="0 0 168 168" aria-hidden="true" style={{ transform: "rotate(-90deg)" }}>
               {[R1, R2, R3].map((r) => (
-                <circle key={r} cx="84" cy="84" r={r} fill="none" stroke="#f4f1ed" strokeWidth="11" />
+                <circle key={r} cx="84" cy="84" r={r} fill="none" style={{ stroke: "var(--mp-track)" }} strokeWidth="11" />
               ))}
               <Ring r={R1} pct={d.onTimePct / 100} color="#2e6f52" />
               <Ring r={R2} pct={d.hours7 / d.hoursTarget} color="#ef6c00" />
-              <Ring r={R3} pct={d.leaveUsedPct / 100} color="#1a1512" />
+              <Ring r={R3} pct={d.leaveUsedPct / 100} color="var(--mp-ink)" />
             </svg>
             <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
               <span style={{ fontSize: 24, lineHeight: "28px", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{d.onTimePct}%</span>
@@ -70,7 +70,7 @@ export function InsightsRow({ d }: { d: InsightsData }) {
             {[
               { c: "#2e6f52", a: d.onTimeLine, b: "On Time" },
               { c: "#ef6c00", a: `${d.hours7.toFixed(1)}h of ${d.hoursTarget}h`, b: "Last 7 Days" },
-              { c: "#1a1512", a: d.leaveLine, b: "Leave Used This Year" },
+              { c: "var(--mp-ink)", a: d.leaveLine, b: "Leave Used This Year" },
             ].map((row) => (
               <div key={row.b} style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <span style={{ width: 10, height: 10, borderRadius: 999, background: row.c, flexShrink: 0 }} />
@@ -90,12 +90,12 @@ export function InsightsRow({ d }: { d: InsightsData }) {
           <span className="sub">Avg Start {d.avgStart}</span>
         </div>
         <div style={{ display: "flex", alignItems: "flex-end", gap: 8, height: 260, position: "relative" }}>
-          <div aria-hidden="true" style={{ position: "absolute", left: 0, right: 0, bottom: `calc(${(8 / maxH) * 190}px + 44px)`, borderTop: "1px dashed rgba(26,21,18,0.25)" }} />
+          <div aria-hidden="true" style={{ position: "absolute", left: 0, right: 0, bottom: `calc(${(8 / maxH) * 190}px + 44px)`, borderTop: "1px dashed var(--mp-line)" }} />
           <span style={{ position: "absolute", right: 0, bottom: `calc(${(8 / maxH) * 190}px + 48px)`, fontSize: 12, color: "var(--mp-text2)", background: "var(--mp-surface)", paddingLeft: 6 }}>8h</span>
           {d.week.map((w) => (
             <div key={w.day} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 4, justifyContent: "flex-end", height: "100%" }}>
               <span style={{ fontSize: 12, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{w.hours ? w.hours.toFixed(1) : "–"}</span>
-              <div className="bar" style={{ width: "100%", maxWidth: 40, height: Math.max(4, Math.round((w.hours / maxH) * 190)), borderRadius: 6, background: w.today ? "var(--mp-primary)" : "#1a1512" }} />
+              <div className="bar" style={{ width: "100%", maxWidth: 40, height: Math.max(4, Math.round((w.hours / maxH) * 190)), borderRadius: 6, background: w.today ? "var(--mp-primary)" : "var(--mp-ink)" }} />
               <span className="sub" style={{ lineHeight: "16px", fontWeight: w.today ? 600 : 400 }}>{w.day}</span>
             </div>
           ))}
@@ -145,8 +145,8 @@ export function LeavePanel({
             <div key={l.name} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8, minWidth: 0 }}>
               <div style={{ position: "relative", width: 76, height: 76 }}>
                 <svg width="76" height="76" viewBox="0 0 76 76" aria-hidden="true" style={{ transform: "rotate(-90deg)" }}>
-                  <circle cx="38" cy="38" r="30" fill="none" stroke="#f4f1ed" strokeWidth="8" />
-                  <circle className="ringarc" cx="38" cy="38" r="30" fill="none" stroke={l.color} strokeWidth="8" strokeLinecap="round" style={{ ["--c" as string]: c.toFixed(1), ["--off" as string]: (c * (1 - frac)).toFixed(1) }} />
+                  <circle cx="38" cy="38" r="30" fill="none" style={{ stroke: "var(--mp-track)" }} strokeWidth="8" />
+                  <circle className="ringarc" cx="38" cy="38" r="30" fill="none" strokeWidth="8" strokeLinecap="round" style={{ stroke: l.color, ["--c" as string]: c.toFixed(1), ["--off" as string]: (c * (1 - frac)).toFixed(1) }} />
                 </svg>
                 <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{remaining}</div>
               </div>

@@ -488,7 +488,7 @@ export default function EmployeeCheckIn({ employeeCode, firstName, requests, foo
                   const a = istMinutes(new Date(p.pausedAt).getTime());
                   const b = p.resumedAt ? istMinutes(new Date(p.resumedAt).getTime()) : nowMin;
                   return (
-                    <div key={i} style={{ position: "absolute", top: 12, left: `${toPct(a)}%`, width: `${Math.max(0.8, toPct(b) - toPct(a))}%`, height: 12, borderRadius: 999, background: "#cfc5bd" }} />
+                    <div key={i} style={{ position: "absolute", top: 12, left: `${toPct(a)}%`, width: `${Math.max(0.8, toPct(b) - toPct(a))}%`, height: 12, borderRadius: 999, background: "var(--mp-seg)" }} />
                   );
                 })}
                 <div style={{ position: "absolute", top: 4, left: `${toPct(nowMin)}%`, width: 2, height: 28, background: "var(--mp-text)", borderRadius: 2 }} />
@@ -507,7 +507,7 @@ export default function EmployeeCheckIn({ employeeCode, firstName, requests, foo
               Working
             </span>
             <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-              <span style={{ width: 10, height: 10, borderRadius: 999, background: "#cfc5bd" }} />
+              <span style={{ width: 10, height: 10, borderRadius: 999, background: "var(--mp-seg)" }} />
               Auto-Paused
             </span>
             {shiftEnd !== null && (
@@ -533,7 +533,7 @@ export default function EmployeeCheckIn({ employeeCode, firstName, requests, foo
           const stop = trackingStop(trackingHealth, now, document.visibilityState === "visible");
           if (!stop) return null;
           return (
-            <div role="alert" style={{ display: "flex", alignItems: "flex-start", gap: 10, padding: "10px 14px", borderRadius: 8, fontSize: 14, background: "var(--mp-warning-muted)", color: "#7a5a07" }}>
+            <div role="alert" style={{ display: "flex", alignItems: "flex-start", gap: 10, padding: "10px 14px", borderRadius: 8, fontSize: 14, background: "var(--mp-warning-muted)", color: "var(--mp-warn-text)" }}>
               <MapPin size={18} style={{ flexShrink: 0, marginTop: 2 }} />
               <span style={{ flex: 1 }}>
                 <strong>Tracking stopped.</strong> {TRACKING_STOP_TEXT[stop.kind]}
