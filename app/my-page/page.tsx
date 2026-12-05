@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
 
 const WORK_MODE_LABEL: Record<string, string> = { OFFICE: "Office", WFH: "WFH", FIELD: "Field", HYBRID: "Hybrid" };
 const LEAVE_LABEL: Record<string, string> = { CASUAL: "Casual", SICK: "Sick", EARNED: "Earned" };
-const LEAVE_COLOR: Record<string, string> = { CASUAL: "var(--mp-ink)", SICK: "#ef6c00", EARNED: "#2e6f52" };
+const LEAVE_COLOR: Record<string, string> = { CASUAL: "#5b6bd6", SICK: "#ef6c00", EARNED: "#2e6f52" };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const DAY_MS = 24 * 3600_000;
 
@@ -425,27 +425,28 @@ export default async function MyPage() {
     <>
       <div
         className="rise"
-        style={{ position: "relative", overflow: "hidden", display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 24, padding: 32, background: "var(--mp-surface)", border: "1px solid var(--mp-border)", borderRadius: 16 }}
+        style={{ position: "relative", overflow: "hidden", display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 24, padding: "32px 36px", background: "var(--mp-surface)", border: "1px solid var(--mp-border)", borderRadius: 28 }}
       >
         <svg aria-hidden="true" width="260" height="260" viewBox="0 0 260 260" fill="none" style={{ position: "absolute", right: -40, top: -90, opacity: 0.9, pointerEvents: "none" }}>
-          <circle className="dashed" cx="130" cy="130" r="100" stroke="#ef6c00" strokeOpacity=".35" strokeWidth="1.5" strokeDasharray="6 8" />
-          <circle cx="130" cy="130" r="64" stroke="#ef6c00" strokeOpacity=".18" strokeWidth="1.5" />
+          <circle cx="130" cy="130" r="120" fill="#ef6c00" fillOpacity=".04" />
+          <circle className="dashed" cx="130" cy="130" r="100" stroke="#ef6c00" strokeOpacity=".4" strokeWidth="1.5" strokeDasharray="6 8" />
+          <circle cx="130" cy="130" r="64" fill="#ef6c00" fillOpacity=".06" stroke="#ef6c00" strokeOpacity=".2" strokeWidth="1.5" />
         </svg>
         <div style={{ position: "relative", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 24, minWidth: 0 }}>
           <div style={{ position: "relative", width: 76, height: 76, flexShrink: 0 }}>
             <span className="ping" aria-hidden="true" style={{ position: "absolute", inset: 0, borderRadius: 999, border: "2px solid var(--mp-primary)" }} />
             <span style={{ position: "absolute", inset: 0, borderRadius: 999, border: "2px solid var(--mp-primary)" }} />
-            <span style={{ position: "absolute", inset: 8, borderRadius: 999, background: "var(--mp-primary-muted)", color: "var(--mp-primary-dark)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20, fontWeight: 700 }}>{initials}</span>
+            <span style={{ position: "absolute", inset: 6, borderRadius: 999, background: "linear-gradient(135deg, #ef6c00, #ffa04d)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, fontWeight: 700, boxShadow: "0 8px 18px rgba(239,108,0,0.35)" }}>{initials}</span>
           </div>
           <div style={{ minWidth: 0 }}>
             <span className="chip" style={{ background: "var(--mp-primary-muted)", color: "var(--mp-primary-dark)", letterSpacing: "0.06em", textTransform: "uppercase" }}>
               {dateLabel} · {session.user.employeeCode}{me?.workMode ? ` · ${modeLabel}` : ""}
             </span>
             <h1 style={{ margin: "12px 0 0", fontSize: "clamp(30px, 4.5vw, 44px)", lineHeight: 1.12, fontWeight: 700, letterSpacing: "-0.035em" }}>
-              {greeting}, <span style={{ color: "var(--mp-primary-dark)" }}>{firstName}.</span>
+              {greeting}, <span style={{ background: "linear-gradient(90deg, #ef6c00, #ff9a3c)", WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" }}>{firstName}.</span>
             </h1>
             {roleLine && <p style={{ margin: "6px 0 0", fontSize: 15, fontWeight: 600, color: "var(--mp-text2)" }}>{roleLine}</p>}
-            <div style={{ height: 4, width: 120, marginTop: 8, borderRadius: 4, background: "var(--mp-primary)", transformOrigin: "left", animation: "mp-growx 1s cubic-bezier(.2,.7,.2,1) .6s backwards" }} />
+            <div style={{ height: 5, width: 120, marginTop: 10, borderRadius: 5, background: "linear-gradient(90deg, #ef6c00, #ffb347)", transformOrigin: "left", animation: "mp-growx 1s cubic-bezier(.2,.7,.2,1) .6s backwards" }} />
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 16 }}>
               <span className="chip">{lateDays === 0 && monthDays.length > 0 ? "No Late Arrivals This Month" : `${lateDays} Late This Month`}</span>
               <span className="chip">{hours7}h in the Last 7 Days</span>
@@ -453,7 +454,7 @@ export default async function MyPage() {
             </div>
           </div>
         </div>
-        <div style={{ position: "relative", alignSelf: "flex-start" }}>
+        <div className="hdr-bell" style={{ position: "relative", alignSelf: "flex-start" }}>
           <NotificationsBell items={notifications} userId={userId} />
         </div>
       </div>

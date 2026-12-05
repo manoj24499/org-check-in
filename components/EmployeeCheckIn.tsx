@@ -26,7 +26,7 @@ const LiveMap = dynamic(() => import("./mypage/LiveMap"), {
 });
 
 const FACE: React.CSSProperties = {
-  position: "absolute", inset: 0, overflow: "hidden", borderRadius: 12, border: "1px solid var(--mp-border)", background: "var(--mp-muted)",
+  position: "absolute", inset: 0, overflow: "hidden", borderRadius: 20, border: "1px solid var(--mp-border)", background: "var(--mp-muted)",
   backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden",
 };
 
@@ -107,6 +107,10 @@ const hms = (ms: number) => {
 const hhmmToMinutes = (v?: string | null) => {
   const m = v?.match(/^(\d{1,2}):(\d{2})$/);
   return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+};
+const fmtClock = (min: number) => {
+  const h = Math.floor(min / 60) % 24;
+  return `${h % 12 === 0 ? 12 : h % 12}:${String(min % 60).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 };
 const clockLabel = (min: number) => {
   const h = Math.floor(min / 60) % 24;
@@ -449,10 +453,10 @@ export default function EmployeeCheckIn({ employeeCode, firstName, requests, foo
       id="today"
       className="rise"
       aria-label="Today"
-      style={{ animationDelay: ".1s", display: "flex", flexWrap: "wrap", background: "var(--mp-surface)", border: "1px solid var(--mp-border)", borderRadius: 16, overflow: "hidden" }}
+      style={{ animationDelay: ".1s", display: "flex", flexWrap: "wrap", background: "var(--mp-surface)", border: "1px solid var(--mp-border)", borderRadius: 28, overflow: "hidden", boxShadow: "0 12px 32px rgba(26,21,18,0.06)" }}
     >
-      <div style={{ flex: "1 1 460px", minWidth: 0, padding: 32, display: "flex", flexDirection: "column", gap: 28, background: "linear-gradient(180deg, rgba(239,108,0,0.05), transparent 60%)" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+      <div style={{ flex: "1 1 460px", minWidth: 0, padding: 36, display: "flex", flexDirection: "column", gap: 28 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", alignSelf: "flex-start", padding: "6px 14px 6px 12px", borderRadius: 999, background: isWorking ? "var(--mp-primary-muted)" : "var(--mp-muted)" }}>
           <span
             className={isWorking ? "live" : undefined}
             style={{ width: 10, height: 10, borderRadius: 999, background: isWorking ? "var(--mp-primary)" : "var(--mp-text3)" }}
@@ -468,7 +472,7 @@ export default function EmployeeCheckIn({ employeeCode, firstName, requests, foo
         </div>
 
         <div>
-          <div style={{ fontSize: "clamp(48px, 8vw, 72px)", lineHeight: 1.05, fontWeight: 700, letterSpacing: "-0.045em", fontVariantNumeric: "tabular-nums" }}>
+          <div style={{ fontSize: "clamp(52px, 8vw, 80px)", lineHeight: 1.05, fontWeight: 700, letterSpacing: "-0.045em", fontVariantNumeric: "tabular-nums" }}>
             {isWorking ? hms(workedMs) : "00:00:00"}
           </div>
           <div className="sub" style={{ marginTop: 8, fontSize: 15 }}>
@@ -479,40 +483,55 @@ export default function EmployeeCheckIn({ employeeCode, firstName, requests, foo
         </div>
 
         <div>
-          <div style={{ position: "relative", height: 36 }} aria-hidden="true">
-            <div style={{ position: "absolute", top: 12, left: 0, right: 0, height: 12, borderRadius: 999, background: "var(--mp-muted)" }} />
+          <div style={{ position: "relative", height: 92 }} aria-hidden="true">
+            {/* the shift window, shaded behind the track */}
+            {shiftStart !== null && shiftEnd !== null && (
+              <div style={{ position: "absolute", top: 34, height: 28, left: `${toPct(shiftStart)}%`, width: `${Math.max(0, toPct(shiftEnd) - toPct(shiftStart))}%`, borderRadius: 14, background: "var(--mp-primary-muted)" }} />
+            )}
+            {ticks.map((m) => (
+              <div key={m} style={{ position: "absolute", top: 30, left: `${toPct(m)}%`, height: 36, borderLeft: "1px solid var(--mp-border)" }} />
+            ))}
+            <div style={{ position: "absolute", top: 38, left: 0, right: 0, height: 20, borderRadius: 999, background: "var(--mp-muted)", boxShadow: "inset 0 1px 3px rgba(26,21,18,0.1)" }} />
             {isWorking && checkInMin !== null && nowMin !== null && (
               <>
-                <div className="seg" style={{ position: "absolute", top: 12, left: `${toPct(checkInMin)}%`, width: `${Math.max(0, toPct(nowMin) - toPct(checkInMin))}%`, height: 12, borderRadius: 999, background: "var(--mp-primary)" }} />
+                <div className="seg" style={{ position: "absolute", top: 38, left: `${toPct(checkInMin)}%`, width: `${Math.max(0, toPct(nowMin) - toPct(checkInMin))}%`, height: 20, borderRadius: 999, background: "linear-gradient(90deg, #ef6c00, #ffb347)", boxShadow: "0 6px 14px rgba(239,108,0,0.32)" }} />
                 {(status?.pauses ?? []).map((p, i) => {
                   const a = istMinutes(new Date(p.pausedAt).getTime());
                   const b = p.resumedAt ? istMinutes(new Date(p.resumedAt).getTime()) : nowMin;
                   return (
-                    <div key={i} style={{ position: "absolute", top: 12, left: `${toPct(a)}%`, width: `${Math.max(0.8, toPct(b) - toPct(a))}%`, height: 12, borderRadius: 999, background: "var(--mp-seg)" }} />
+                    <div key={i} style={{ position: "absolute", top: 38, left: `${toPct(a)}%`, width: `${Math.max(0.8, toPct(b) - toPct(a))}%`, height: 20, borderRadius: 999, background: "repeating-linear-gradient(135deg, var(--mp-seg) 0 4px, var(--mp-track) 4px 8px)" }} />
                   );
                 })}
-                <div style={{ position: "absolute", top: 4, left: `${toPct(nowMin)}%`, width: 2, height: 28, background: "var(--mp-text)", borderRadius: 2 }} />
+                <div className="now-tag" style={{ position: "absolute", top: 0, left: `${toPct(nowMin)}%`, transform: "translateX(-50%)", padding: "3px 10px", borderRadius: 999, background: "#1a1512", color: "#fff", fontSize: 12, fontWeight: 700, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
+                  Now {fmtClock(nowMin)}
+                  <span style={{ position: "absolute", left: "50%", bottom: -4, width: 8, height: 8, marginLeft: -4, background: "#1a1512", transform: "rotate(45deg)" }} />
+                </div>
+                <div style={{ position: "absolute", top: 34, left: `${toPct(nowMin)}%`, width: 28, height: 28, marginLeft: -14, borderRadius: 999, background: "#fff", border: "5px solid #ef6c00", boxSizing: "border-box", boxShadow: "0 0 0 7px rgba(239,108,0,0.2), 0 4px 10px rgba(0,0,0,0.2)" }} />
               </>
             )}
-            {shiftEnd !== null && <div style={{ position: "absolute", top: 8, left: `${toPct(shiftEnd)}%`, width: 0, height: 20, borderLeft: "1px dashed var(--mp-text3)" }} />}
-          </div>
-          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "var(--mp-text2)", fontVariantNumeric: "tabular-nums" }}>
-            {ticks.map((m) => (
-              <span key={m}>{clockLabel(m)}</span>
+            {shiftEnd !== null && (
+              <div style={{ position: "absolute", top: 30, left: `${toPct(shiftEnd)}%`, height: 36, borderLeft: "2px dashed var(--mp-text3)" }}>
+                <span className="ends-lbl" hidden={nowMin !== null && isWorking && Math.abs(toPct(nowMin) - toPct(shiftEnd)) < 32} style={{ position: "absolute", top: -6, right: 4, transform: "translateY(-100%)", fontSize: 11, fontWeight: 600, color: "var(--mp-text2)", whiteSpace: "nowrap" }}>Ends {fmtClock(shiftEnd)}</span>
+              </div>
+            )}
+            {ticks.map((m, i) => (
+              <span key={m} style={{ position: "absolute", top: 72, left: `${toPct(m)}%`, transform: i === 0 ? "none" : i === ticks.length - 1 ? "translateX(-100%)" : "translateX(-50%)", whiteSpace: "nowrap", fontSize: 12, color: "var(--mp-text2)", fontVariantNumeric: "tabular-nums" }}>
+                {clockLabel(m)}
+              </span>
             ))}
           </div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 16, marginTop: 12, fontSize: 13 }}>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-              <span style={{ width: 10, height: 10, borderRadius: 999, background: "var(--mp-primary)" }} />
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8, fontSize: 12, fontWeight: 600 }}>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 12px", borderRadius: 999, background: "var(--mp-primary-muted)", color: "var(--mp-primary-dark)" }}>
+              <span style={{ width: 8, height: 8, borderRadius: 999, background: "var(--mp-primary)" }} />
               Working
             </span>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-              <span style={{ width: 10, height: 10, borderRadius: 999, background: "var(--mp-seg)" }} />
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 12px", borderRadius: 999, background: "var(--mp-muted)", color: "var(--mp-text2)" }}>
+              <span style={{ width: 8, height: 8, borderRadius: 999, background: "var(--mp-seg)" }} />
               Auto-Paused
             </span>
             {shiftEnd !== null && (
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-                <span style={{ width: 10, height: 10, borderRadius: 3, border: "1px dashed var(--mp-text3)" }} />
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 12px", borderRadius: 999, background: "var(--mp-muted)", color: "var(--mp-text2)" }}>
+                <span style={{ width: 0, height: 10, borderLeft: "2px dashed var(--mp-text3)" }} />
                 Shift Ends
               </span>
             )}
@@ -521,10 +540,10 @@ export default function EmployeeCheckIn({ employeeCode, firstName, requests, foo
         {footer}
       </div>
 
-      <div style={{ flex: "1 1 340px", minWidth: 0, padding: 24, margin: 16, borderRadius: 12, background: "var(--mp-bg)", border: "1px solid var(--mp-border)", display: "flex", flexDirection: "column", gap: 16 }}>
+      <div className="ci-panel" style={{ flex: "1 1 340px", minWidth: 0, padding: 24, margin: 16, borderRadius: 22, background: "var(--mp-surface)", border: "1px solid var(--mp-border)", boxShadow: "0 8px 24px rgba(26,21,18,0.08)", display: "flex", flexDirection: "column", gap: 16 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <span className="label">{flipped ? (shot ? "Review your photo" : "Take your photo") : canResume ? "Check in again" : isDone ? "Day summary" : isWorking ? (needPhotoToCheckOut ? "Check out" : "Live") : "Check in"}</span>
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, color: "var(--mp-text2)" }}>
+          <span className="label" style={{ padding: "5px 12px", borderRadius: 999, background: "var(--mp-primary-muted)", color: "var(--mp-primary-dark)" }}>{flipped ? (shot ? "Review your photo" : "Take your photo") : canResume ? "Check in again" : isDone ? "Day summary" : isWorking ? (needPhotoToCheckOut ? "Check out" : "Live") : "Check in"}</span>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 600, padding: "5px 12px", borderRadius: 999, background: "var(--mp-success-muted)", color: "var(--mp-success)" }}>
             <ShieldCheck size={14} /> Face and Location Verified
           </span>
         </div>
@@ -703,7 +722,7 @@ export default function EmployeeCheckIn({ employeeCode, firstName, requests, foo
         </div>
 
         {distance && (
-          <p style={{ margin: 0, fontSize: 13, color: distance.within ? "var(--mp-success)" : "var(--mp-danger)" }}>
+          <p style={{ margin: 0, fontSize: 13, fontWeight: 600, padding: "8px 14px", borderRadius: 14, textAlign: "center", background: distance.within ? "var(--mp-success-muted)" : "var(--mp-danger-muted)", color: distance.within ? "var(--mp-success)" : "var(--mp-danger)" }}>
             {Math.round(distance.meters)} m from the office{distance.within ? " — within range" : " — outside allowed range"}
           </p>
         )}

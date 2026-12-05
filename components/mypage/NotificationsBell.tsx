@@ -38,6 +38,12 @@ export type NotifItem = {
 
 const TONE: Record<NotifTone, Tone> = { good: "ok", bad: "bad", warn: "wait", brand: "info" };
 const ICON = { check: Check, close: X, clock: Clock } as const;
+const ICON_GRADIENT: Record<NotifTone, string> = {
+  good: "linear-gradient(135deg, #4fc08d, #2e7d5b)",
+  bad: "linear-gradient(135deg, #f08a8a, #c94444)",
+  warn: "linear-gradient(135deg, #ffb347, #e08a00)",
+  brand: "linear-gradient(135deg, #ff9a3c, #ef6c00)",
+};
 const FILTERS = [
   { key: "all", label: "All" },
   { key: "approvals", label: "Approvals" },
@@ -160,19 +166,17 @@ export default function NotificationsBell({ items: serverItems, userId }: { item
       {pos &&
         createPortal(
           <div className="mp mp-pop-wrap" onMouseDown={(e) => e.target === e.currentTarget && close()}>
-            <div className="mp-pop" role="dialog" aria-label="Notifications" style={{ top: pos.top, right: pos.right }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 16px 8px" }}>
-                <span style={{ width: 30, height: 30, borderRadius: 9, background: "var(--mp-primary-muted)", color: "var(--mp-primary-dark)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                  <Bell size={16} />
+            <div className="mp-pop mp-drawer" role="dialog" aria-label="Notifications">
+              <div className="mp-phead" style={{ display: "flex", alignItems: "center", gap: 12, padding: "16px 18px", marginBottom: 12 }}>
+                <span style={{ width: 36, height: 36, borderRadius: 12, background: "rgba(255,255,255,0.24)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <Bell size={18} />
                 </span>
-                <strong style={{ fontSize: 16, flex: 1 }}>Notifications</strong>
+                <span style={{ flex: 1, display: "flex", flexDirection: "column", lineHeight: 1.2 }}>
+                  <strong style={{ fontSize: 17 }}>Notifications</strong>
+                  <span style={{ fontSize: 12, opacity: 0.9 }}>{unread > 0 ? `${unread} new` : "All caught up"}</span>
+                </span>
                 {unread > 0 && (
-                  <span className="chip" style={{ background: "var(--mp-primary)", color: "#fff" }}>
-                    {unread} New
-                  </span>
-                )}
-                {unread > 0 && (
-                  <button type="button" className="mp-link" onClick={() => markNotificationsRead(visible.map((n) => n.id))}>
+                  <button type="button" className="mp-link" style={{ color: "#fff", background: "rgba(255,255,255,0.22)", padding: "6px 12px", borderRadius: 999, textDecoration: "none", fontSize: 12, fontWeight: 600 }} onClick={() => markNotificationsRead(visible.map((n) => n.id))}>
                     Mark All Read
                   </button>
                 )}
@@ -186,7 +190,7 @@ export default function NotificationsBell({ items: serverItems, userId }: { item
                 ))}
               </div>
 
-              <div className="mp-scroll" style={{ maxHeight: "min(380px, 58vh)", overflowY: "auto", padding: "0 6px 4px 10px" }}>
+              <div className="mp-scroll" style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "0 10px 8px 14px" }}>
                 {groups.length === 0 && (
                   <p className="sub" style={{ margin: "16px 10px 20px", textAlign: "center" }}>
                     You&apos;re all caught up. Leave and overtime decisions and late arrivals will show up here.
@@ -197,14 +201,13 @@ export default function NotificationsBell({ items: serverItems, userId }: { item
                     <div className="label" style={{ padding: "6px 4px 4px", fontSize: 11 }}>{g}</div>
                     {rows.map((n) => {
                       const Icon = ICON[n.icon];
-                      const style = TONE_STYLE[TONE[n.tone]];
-                      const isOpen = expanded === n.id;
+                                            const isOpen = expanded === n.id;
                       const isUnread = !marks.read[n.id];
                       return (
                         <div key={n.id} className={`mp-ncard${isUnread ? " unread" : ""}`}>
                           <button type="button" className="mp-notif-head" onClick={() => toggle(n)} aria-expanded={isOpen}>
-                            <span style={{ width: 32, height: 32, borderRadius: 999, flexShrink: 0, background: style.bg, color: style.color, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                              <Icon size={15} strokeWidth={2.2} />
+                            <span style={{ width: 38, height: 38, borderRadius: 12, flexShrink: 0, background: ICON_GRADIENT[n.tone], color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 4px 10px rgba(26,21,18,0.14)" }}>
+                              <Icon size={17} strokeWidth={2.4} />
                             </span>
                             <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", textAlign: "left" }}>
                               <span style={{ fontWeight: 700, fontSize: 13 }}>{n.title}</span>

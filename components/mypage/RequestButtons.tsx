@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
+import { CalendarPlus, Hourglass, Loader2, Moon } from "lucide-react";
 
 type LeaveOption = { type: "CASUAL" | "SICK" | "EARNED"; label: string; remaining: number };
 
@@ -110,16 +110,19 @@ export default function RequestButtons({ leaveOptions }: { leaveOptions: LeaveOp
 
   return (
     <>
-      <div style={{ position: "relative", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
-        <button type="button" className="btn btn-outline" onClick={() => openDialog("leave")}>
-          Request Leave
-        </button>
-        <button type="button" className="btn" style={{ border: "none", background: "var(--mp-muted)", color: "var(--mp-text)" }} onClick={() => openDialog("permission")}>
-          Request Permission
-        </button>
-        <button type="button" className="btn" style={{ border: "none", background: "var(--mp-muted)", color: "var(--mp-text)" }} onClick={() => openDialog("overtime")}>
-          Request Overtime
-        </button>
+      <div className="req-wrap" style={{ position: "relative", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+        {([
+          { kind: "leave", label: "Leave", Icon: CalendarPlus, c: "#ef6c00" },
+          { kind: "permission", label: "Permission", Icon: Hourglass, c: "#5b6bd6" },
+          { kind: "overtime", label: "Overtime", Icon: Moon, c: "#2e7d5b" },
+        ] as const).map(({ kind, label, Icon, c }) => (
+          <button key={kind} type="button" className="req-btn" aria-label={TITLE[kind]} title={TITLE[kind]} style={{ ["--rc" as string]: c }} onClick={() => openDialog(kind)}>
+            <span className="req-btn-ico" aria-hidden>
+              <Icon size={16} strokeWidth={2.2} />
+            </span>
+            {label}
+          </button>
+        ))}
         {sent && (
           <p role="status" style={{ margin: 0, fontSize: 13, color: "var(--mp-success)", flexBasis: "100%" }}>
             {sent}

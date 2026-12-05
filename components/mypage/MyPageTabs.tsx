@@ -25,6 +25,14 @@ export type RequestItem = {
   tone: Tone;
 };
 
+const KIND_STYLE: Record<RequestKind, { bg: string; fg: string; label: string }> = {
+  leave: { bg: "linear-gradient(135deg, #ff9a3c, #ef6c00)", fg: "#fff", label: "Leave" },
+  permission: { bg: "linear-gradient(135deg, #7c8cf0, #5b6bd6)", fg: "#fff", label: "Permission" },
+  overtime: { bg: "linear-gradient(135deg, #4fc08d, #2e7d5b)", fg: "#fff", label: "Overtime" },
+  manual: { bg: "linear-gradient(135deg, #b583e6, #8a4fc4)", fg: "#fff", label: "Manual entry" },
+};
+const TILE_NAME: Partial<Record<Tone, string>> = { wait: "Pending", ok: "Approved", bad: "Declined" };
+
 const CANCEL_PATH: Record<RequestKind, string> = {
   leave: "leave-requests",
   permission: "timed-permission",
@@ -75,6 +83,22 @@ function shiftMonth(ym: string, n: number): string {
 }
 const dowMon = (key: string) => (new Date(`${key}T00:00:00Z`).getUTCDay() + 6) % 7;
 
+/** How a holiday cell looks and moves, picked from the holiday's name. `fx` names the CSS animation; `glyph` is what drifts through the cell. */
+type HolidayTheme = { icon: string; fx: string; glyph: string };
+function holidayTheme(label: string): HolidayTheme {
+  const l = label.toLowerCase();
+  const map: [RegExp, HolidayTheme][] = [
+    [/christmas|xmas/, { icon: "🎄", fx: "snow", glyph: "❄" }],
+    [/new year/, { icon: "🎆", fx: "sparkle", glyph: "✦" }],
+    [/diwali|deepavali|deepawali/, { icon: "🪔", fx: "diya", glyph: "✦" }],
+    [/republic|independence|gandhi|national/, { icon: "🇮🇳", fx: "flag", glyph: "" }],
+    [/holi/, { icon: "🎨", fx: "colors", glyph: "●" }],
+    [/pongal|sankranti|makar|onam|vishu|ugadi|puthandu|tamil/, { icon: "🌾", fx: "harvest", glyph: "🌾" }],
+    [/eid|ramzan|ramadan|bakrid|muharram/, { icon: "🌙", fx: "moon", glyph: "★" }],
+  ];
+  return map.find(([re]) => re.test(l))?.[1] ?? { icon: "🎉", fx: "party", glyph: "•" };
+}
+
 function buildCells(ym: string, d: TabsData) {
   const y = Number(ym.slice(0, 4));
   const mi = Number(ym.slice(5, 7)) - 1;
@@ -87,8 +111,8 @@ function buildCells(ym: string, d: TabsData) {
     const special = d.special[key];
     if (rec) counts[rec.late > 0 ? "late" : "present"]++;
     else if (special?.kind === "leave") counts.leave++;
-    // "09:05 – 18:10", or "09:05 –" while the day is still open.
-    const span = rec ? `${rec.firstIn} –${rec.lastOut && !rec.open ? ` ${rec.lastOut}` : ""}` : "";
+    // Just the start time, so it fits a narrow cell; the full range is in Day Details.
+    const span = rec ? `${rec.firstIn}` : "";
     const n = String(day);
     let cell: CalCell;
     if (key === d.todayKey) cell = { n, tag: rec ? span : "Today", kind: "today" };
@@ -107,9 +131,9 @@ const CELL: Record<CalCell["kind"], { bg: string; color: string; border: string 
   late: { bg: "var(--mp-warning-muted)", color: "var(--mp-warn-text)", border: "transparent" },
   leave: { bg: "var(--mp-primary-muted)", color: "var(--mp-primary-dark)", border: "transparent" },
   holiday: { bg: "var(--mp-muted)", color: "var(--mp-text)", border: "transparent" },
-  today: { bg: "var(--mp-solid)", color: "var(--mp-primary-dark)", border: "var(--mp-primary)" },
-  off: { bg: "var(--mp-muted)", color: "var(--mp-text2)", border: "transparent" },
-  none: { bg: "transparent", color: "var(--mp-text3)", border: "var(--mp-border)" },
+  today: { bg: "linear-gradient(135deg, #ef6c00 0%, #ff8f2e 55%, #ffb347 100%)", color: "#fff", border: "transparent" },
+  off: { bg: "transparent", color: "var(--mp-text3)", border: "transparent" },
+  none: { bg: "transparent", color: "var(--mp-text3)", border: "transparent" },
   blank: { bg: "transparent", color: "transparent", border: "transparent" },
 };
 
@@ -127,6 +151,7 @@ export default function MyPageTabs({ data }: { data: TabsData }) {
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [cancelError, setCancelError] = useState<string | null>(null);
+  const [reqFilter, setReqFilter] = useState<"all" | Tone>("all");
 
   async function cancelRequest(r: RequestItem) {
     setBusyId(r.id);
@@ -179,9 +204,9 @@ export default function MyPageTabs({ data }: { data: TabsData }) {
         <div className="tabin" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <button type="button" className="btn btn-outline" aria-label="Previous month" disabled={month <= minMonth} onClick={() => setMonth(shiftMonth(month, -1))} style={{ minHeight: 34, width: 34, padding: 0 }}>‹</button>
+              <button type="button" className="btn btn-outline" aria-label="Previous month" disabled={month <= minMonth} onClick={() => setMonth(shiftMonth(month, -1))} style={{ minHeight: 38, width: 38, padding: 0, borderRadius: 999 }}>‹</button>
               <h2 style={{ margin: 0, fontSize: 22, lineHeight: "28px", fontWeight: 700, minWidth: 170, textAlign: "center" }}>{cal.label}</h2>
-              <button type="button" className="btn btn-outline" aria-label="Next month" disabled={month >= maxMonth} onClick={() => setMonth(shiftMonth(month, 1))} style={{ minHeight: 34, width: 34, padding: 0 }}>›</button>
+              <button type="button" className="btn btn-outline" aria-label="Next month" disabled={month >= maxMonth} onClick={() => setMonth(shiftMonth(month, 1))} style={{ minHeight: 38, width: 38, padding: 0, borderRadius: 999 }}>›</button>
               {month !== thisMonth && (
                 <button type="button" className="mp-link" onClick={() => { setMonth(thisMonth); setSelected(data.todayKey); }}>Today</button>
               )}
@@ -194,28 +219,36 @@ export default function MyPageTabs({ data }: { data: TabsData }) {
           </div>
           <div key={month} style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", gap: 8 }}>
             {WEEKDAYS.map((d) => (
-              <span key={d} className="label" style={{ textAlign: "center" }}>{d}</span>
+              <span key={d} className="label" style={{ textAlign: "center", padding: "4px 0", opacity: d === "Sat" || d === "Sun" ? 0.6 : 1 }}>{d}</span>
             ))}
             {cal.cells.map((c, i) => {
               const s = CELL[c.kind];
               if (c.kind === "blank" || !c.key) return <div key={i} />;
               const isSel = c.key === selected;
+              const ht = c.kind === "holiday" ? holidayTheme(c.tag) : null;
               return (
                 <button
                   key={i}
                   type="button"
-                  className="cell"
+                  className={c.kind === "today" ? "cell cell-today" : c.kind === "holiday" ? `cell hol hol-${ht!.fx}` : "cell"}
                   aria-pressed={isSel}
                   aria-label={`${c.n} ${cal.label}${c.tag ? `, ${c.tag}` : ""}`}
                   onClick={() => setSelected(c.key!)}
                   style={{
-                    animationDelay: `${(0.05 + i * 0.012).toFixed(2)}s`, minHeight: 72, borderRadius: 12, padding: "10px 8px 8px 10px", boxSizing: "border-box", cursor: "pointer", font: "inherit", textAlign: "left", minWidth: 0,
-                    display: "flex", flexDirection: "column", justifyContent: "space-between", background: s.bg,
-                    border: `1px solid ${s.border}`, outline: isSel ? "2px solid var(--mp-primary)" : "none", outlineOffset: 1,
+                    animationDelay: `${(0.05 + i * 0.012).toFixed(2)}s`, minHeight: 76, borderRadius: 16, padding: "10px 10px 8px 12px", boxSizing: "border-box", cursor: "pointer", font: "inherit", textAlign: "left", minWidth: 0,
+                    display: "flex", flexDirection: "column", justifyContent: "space-between", background: ht ? undefined : s.bg, position: "relative", overflow: ht ? "hidden" : undefined,
+                    border: `1px solid ${s.border}`, outline: isSel ? "2px solid var(--mp-primary)" : "none", outlineOffset: 2, boxShadow: c.kind === "today" ? "0 6px 14px rgba(239,108,0,0.3)" : "none",
                   }}
                 >
-                  <span style={{ fontSize: 13, lineHeight: "18px", fontWeight: 600, color: c.kind === "today" ? "var(--mp-primary-dark)" : "var(--mp-text)" }}>{c.n}</span>
-                  <span title={c.tag} style={{ fontSize: 12, lineHeight: "16px", color: s.color, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "100%" }}>{c.tag}</span>
+                  <span style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 4 }}>
+                    <span style={{ fontSize: 16, lineHeight: "22px", fontWeight: 700, color: c.kind === "today" ? "#fff" : ht ? "#1a1512" : c.kind === "off" || c.kind === "none" ? "var(--mp-text2)" : "var(--mp-text)" }}>{c.n}</span>
+                    {(c.kind === "present" || c.kind === "late" || c.kind === "leave") && <span aria-hidden style={{ width: 8, height: 8, borderRadius: 999, background: s.color }} />}
+                    {ht && <span aria-hidden style={{ fontSize: 16, lineHeight: "20px" }}>{ht.icon}</span>}
+                  </span>
+                  <span title={c.tag} className="cell-tag" style={{ fontSize: 12, lineHeight: "16px", fontWeight: c.kind === "none" ? 400 : 500, color: ht ? "#5c4a3d" : s.color, position: "relative", zIndex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "100%" }}>{c.tag}</span>
+                  {ht?.glyph && [0, 1, 2, 3, 4].map((k) => (
+                    <i key={k} aria-hidden className="hp" style={{ left: `${10 + k * 19}%`, animationDelay: `${k * 0.55}s`, animationDuration: `${2.6 + (k % 3) * 0.6}s` }}>{ht.glyph}</i>
+                  ))}
                 </button>
               );
             })}
@@ -223,42 +256,84 @@ export default function MyPageTabs({ data }: { data: TabsData }) {
         </div>
       )}
 
-      {tab === 1 && (
-        <div className="tabin" style={{ display: "flex", flexDirection: "column" }}>
-          {data.requests.length === 0 && <p className="sub" style={{ margin: 0 }}>No requests yet. Leave, permission, overtime and manual-entry requests appear here with their status.</p>}
-          {cancelError && (
-            <div role="alert" style={{ marginBottom: 12, padding: "10px 14px", borderRadius: 8, background: "var(--mp-danger-muted)", color: "var(--mp-danger)", fontSize: 14 }}>
-              {cancelError}
-            </div>
-          )}
-          {data.requests.map((r) => (
-            <div key={r.id} className="row-hover" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 16, padding: 16, borderRadius: 8 }}>
-              <span style={{ width: 44, height: 44, borderRadius: 999, background: "var(--mp-primary-muted)", color: "var(--mp-primary-dark)", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, flexShrink: 0 }}>{r.letter}</span>
-              <div style={{ flex: "1 1 200px", minWidth: 0, display: "flex", flexDirection: "column" }}>
-                <span style={{ fontWeight: 600 }}>{r.title}</span>
-                <span className="sub">{r.sub}</span>
+      {tab === 1 && (() => {
+        const shown = data.requests.filter((r) => reqFilter === "all" || r.tone === reqFilter);
+        const tiles: { key: Tone; label: string; bg: string; fg: string }[] = [
+          { key: "wait", label: "Pending", bg: "linear-gradient(135deg, #ffe9c2, #ffcf85)", fg: "#9a5a00" },
+          { key: "ok", label: "Approved", bg: "linear-gradient(135deg, #dcf3e6, #b6e4cb)", fg: "#1f6a49" },
+          { key: "bad", label: "Declined", bg: "linear-gradient(135deg, #fde0e0, #f7bcbc)", fg: "#a32a2a" },
+        ];
+        return (
+          <div className="tabin" style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+            {data.requests.length === 0 && <p className="sub" style={{ margin: 0 }}>No requests yet. Leave, permission, overtime and manual-entry requests appear here with their status.</p>}
+            {data.requests.length > 0 && (
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10 }}>
+                {tiles.map((t) => {
+                  const on = reqFilter === t.key;
+                  return (
+                    <button
+                      key={t.key}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => setReqFilter(on ? "all" : t.key)}
+                      className="req-tile"
+                      style={{ cursor: "pointer", font: "inherit", textAlign: "left", border: "none", borderRadius: 18, padding: "14px 16px", background: t.bg, color: t.fg, display: "flex", flexDirection: "column", gap: 2, outline: on ? `2px solid ${t.fg}` : "none", outlineOffset: 2 }}
+                    >
+                      <span style={{ fontSize: 28, lineHeight: "32px", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{data.requests.filter((r) => r.tone === t.key).length}</span>
+                      <span style={{ fontSize: 13, fontWeight: 600 }}>{t.label}</span>
+                    </button>
+                  );
+                })}
               </div>
-              <span style={{ padding: "2px 14px", borderRadius: 999, fontSize: 13, fontWeight: 600, background: TONE_STYLE[r.tone].bg, color: TONE_STYLE[r.tone].color }}>{r.status}</span>
-              {r.canCancel &&
-                (confirmId === r.id ? (
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: 6, flexBasis: "100%", justifyContent: "flex-end", flexWrap: "wrap" }}>
-                    <span className="sub" style={{ fontSize: 13 }}>{r.status === "Approved" ? "Already approved. Cancel it anyway?" : "Cancel this request?"}</span>
-                    <button type="button" className="btn btn-primary" style={{ minHeight: 34, padding: "0 14px", fontSize: 13 }} disabled={busyId === r.id} onClick={() => void cancelRequest(r)}>
-                      {busyId === r.id ? "Cancelling…" : "Yes, Cancel"}
-                    </button>
-                    <button type="button" className="mp-link" disabled={busyId === r.id} onClick={() => { setConfirmId(null); setCancelError(null); }}>
-                      Keep It
-                    </button>
-                  </span>
-                ) : (
-                  <button type="button" className="btn btn-outline" style={{ minHeight: 34, padding: "0 14px", fontSize: 13 }} onClick={() => { setConfirmId(r.id); setCancelError(null); }}>
-                    Cancel
-                  </button>
+            )}
+            {data.requests.length > 0 && (
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                <span className="label">{reqFilter === "all" ? "All Requests" : `${TILE_NAME[reqFilter] ?? "Filtered"} Requests`} · {shown.length}</span>
+                {reqFilter !== "all" && <button type="button" className="mp-link" onClick={() => setReqFilter("all")}>Show All</button>}
+              </div>
+            )}
+            {cancelError && (
+              <div role="alert" style={{ padding: "10px 14px", borderRadius: 12, background: "var(--mp-danger-muted)", color: "var(--mp-danger)", fontSize: 14 }}>
+                {cancelError}
+              </div>
+            )}
+            {data.requests.length > 0 && shown.length === 0 && <p className="sub" style={{ margin: 0 }}>Nothing here.</p>}
+            {shown.length > 0 && (
+              <div className="req-scroll" tabIndex={0} aria-label="Requests list" style={{ borderRadius: 20, border: "1px solid var(--mp-border)", maxHeight: 5 * 76, overflowY: "auto", overscrollBehavior: "contain" }}>
+                {shown.map((r, i) => (
+                  <div key={r.id} className="req-row" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 14, padding: "14px 18px", borderTop: i ? "1px solid var(--mp-border)" : "none" }}>
+                    <span aria-hidden style={{ width: 42, height: 42, borderRadius: 999, background: KIND_STYLE[r.kind].bg, color: KIND_STYLE[r.kind].fg, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, flexShrink: 0 }}>{r.letter}</span>
+                    <div style={{ flex: "1 1 200px", minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
+                      <span style={{ fontWeight: 600 }}>{r.title}</span>
+                      <span className="sub">{KIND_STYLE[r.kind].label} · {r.sub}</span>
+                    </div>
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 12px", borderRadius: 999, fontSize: 13, fontWeight: 600, background: TONE_STYLE[r.tone].bg, color: TONE_STYLE[r.tone].color }}>
+                      <span aria-hidden style={{ width: 7, height: 7, borderRadius: 999, background: "currentColor" }} />
+                      {r.status}
+                    </span>
+                    {r.canCancel &&
+                      (confirmId === r.id ? (
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 6, flexBasis: "100%", justifyContent: "flex-end", flexWrap: "wrap" }}>
+                          <span className="sub" style={{ fontSize: 13 }}>{r.status === "Approved" ? "Already approved. Cancel it anyway?" : "Cancel this request?"}</span>
+                          <button type="button" className="btn btn-primary" style={{ minHeight: 34, padding: "0 14px", fontSize: 13 }} disabled={busyId === r.id} onClick={() => void cancelRequest(r)}>
+                            {busyId === r.id ? "Cancelling…" : "Yes, Cancel"}
+                          </button>
+                          <button type="button" className="mp-link" disabled={busyId === r.id} onClick={() => { setConfirmId(null); setCancelError(null); }}>
+                            Keep It
+                          </button>
+                        </span>
+                      ) : (
+                        <button type="button" className="btn btn-outline" style={{ minHeight: 34, padding: "0 14px", fontSize: 13 }} onClick={() => { setConfirmId(r.id); setCancelError(null); }}>
+                          Cancel
+                        </button>
+                      ))}
+                  </div>
                 ))}
-            </div>
-          ))}
-        </div>
-      )}
+              </div>
+            )}
+          </div>
+        );
+      })()}
     </section>
     <aside style={{ flex: "1 1 320px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
       <DayDetail dayKey={selected} data={data} />
@@ -298,21 +373,47 @@ function DayDetail({ dayKey, data }: { dayKey: string; data: TabsData }) {
 
   return (
     <section className="card rise" aria-live="polite" style={{ animationDelay: ".35s", padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
-      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-        <div style={{ display: "flex", flexDirection: "column" }}>
-          <span className="label">Day Details</span>
-          <h3 style={{ margin: 0, fontSize: 18, lineHeight: "24px", fontWeight: 600 }}>{dayTitle(dayKey)}</h3>
+      <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+        <div aria-hidden style={{ width: 56, flexShrink: 0, borderRadius: 16, overflow: "hidden", textAlign: "center", boxShadow: "0 4px 12px rgba(26,21,18,0.12)", border: "1px solid var(--mp-border)", background: "var(--mp-surface)" }}>
+          <div style={{ background: "#2b2320", color: "#fff", fontSize: 11, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", padding: "3px 0" }}>{MONTH_NAMES[Number(dayKey.slice(5, 7)) - 1]!.slice(0, 3)}</div>
+          <div style={{ fontSize: 24, lineHeight: "36px", fontWeight: 700 }}>{Number(dayKey.slice(8, 10))}</div>
         </div>
-        <span style={{ padding: "2px 10px", borderRadius: 999, fontSize: 13, fontWeight: 600, background: TONE_STYLE[badge.tone].bg, color: TONE_STYLE[badge.tone].color }}>{badge.text}</span>
+        <div style={{ display: "flex", flexDirection: "column", minWidth: 0, flexGrow: 1 }}>
+          <span className="label">Day Details</span>
+          <h3 style={{ margin: 0, fontSize: 18, lineHeight: "24px", fontWeight: 600 }}>{DAY_NAMES[new Date(`${dayKey}T00:00:00Z`).getUTCDay()]}</h3>
+          <span className="sub">{dayTitle(dayKey).split(", ")[1]}</span>
+        </div>
+        <span style={{ padding: "4px 12px", borderRadius: 999, fontSize: 13, fontWeight: 600, background: TONE_STYLE[badge.tone].bg, color: TONE_STYLE[badge.tone].color, flexShrink: 0 }}>{badge.text}</span>
       </div>
 
       {rec ? (
         <>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
-            <Stat label="Check In" value={rec.firstIn ?? "—"} />
-            <Stat label="Check Out" value={rec.open ? "In Progress" : (rec.lastOut ?? "—")} />
-            <Stat label="Late By" value={rec.late > 0 ? `${rec.late} min` : "On Time"} />
-            <Stat label={rec.open ? "Worked So Far" : "Total Worked"} value={fmtTotal(rec.workedMs)} />
+          <div className="dd-hero" style={{ borderRadius: 20, padding: "20px 22px", color: "#fff", background: "linear-gradient(135deg, #2b2320 0%, #4a3b33 100%)", display: "flex", flexDirection: "column", gap: 4 }}>
+            <span style={{ fontSize: 12, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", opacity: 0.9 }}>{rec.open ? "Worked So Far" : "Total Worked"}</span>
+            <span style={{ fontSize: 40, lineHeight: "46px", fontWeight: 700, letterSpacing: "-0.02em", fontVariantNumeric: "tabular-nums" }}>{fmtTotal(rec.workedMs)}</span>
+            <div style={{ height: 8, borderRadius: 8, background: "rgba(255,255,255,0.3)", overflow: "hidden", margin: "10px 0 4px" }}>
+              <div className="fillbar" style={{ height: 8, borderRadius: 8, background: "linear-gradient(90deg, #ef6c00, #ffb347)", width: `${Math.min(100, (rec.workedMs / (8 * 3600_000)) * 100)}%` }} />
+            </div>
+            <span style={{ fontSize: 13, opacity: 0.92 }}>{Math.min(100, Math.round((rec.workedMs / (8 * 3600_000)) * 100))}% of an 8h day{rec.firstIn ? ` · Arrived ${rec.firstIn}` : ""}</span>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10 }}>
+            {[
+              { k: "Check In", v: rec.firstIn ?? "—", c: "#2e7d5b", ic: "↘" },
+              { k: "Check Out", v: rec.open ? "In Progress" : (rec.lastOut ?? "—"), c: rec.open ? "#ef6c00" : "#5b6bd6", ic: "↗" },
+            ].map((t) => (
+              <div key={t.k} style={{ borderRadius: 18, padding: "14px 14px", background: `color-mix(in srgb, ${t.c} 11%, var(--mp-surface))`, display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                  <span aria-hidden style={{ width: 24, height: 24, borderRadius: 999, background: t.c, color: "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 700 }}>{t.ic}</span>
+                  <span className="label">{t.k}</span>
+                </span>
+                <span style={{ fontSize: 20, lineHeight: "26px", fontWeight: 700, fontVariantNumeric: "tabular-nums", color: t.c }}>{t.v}</span>
+              </div>
+            ))}
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", borderRadius: 14, background: rec.late > 0 ? "var(--mp-warning-muted)" : "var(--mp-success-muted)" }}>
+            <span aria-hidden style={{ fontSize: 16 }}>{rec.late > 0 ? "⏰" : "✅"}</span>
+            <span style={{ flexGrow: 1, fontSize: 14 }}>{rec.late > 0 ? "Arrived late" : "Arrived on time"}</span>
+            <span style={{ fontWeight: 700, color: rec.late > 0 ? "var(--mp-warn-text)" : "var(--mp-success)" }}>{rec.late > 0 ? `${rec.late} min` : "On Time"}</span>
           </div>
 
           {split.length > 0 && (
@@ -362,15 +463,6 @@ function DayDetail({ dayKey, data }: { dayKey: string; data: TabsData }) {
       )}
       <span className="sub" style={{ fontSize: 12 }}>Tap any date on the calendar to see its details.</span>
     </section>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div style={{ background: "var(--mp-muted)", borderRadius: 12, padding: 14, display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-      <span className="label">{label}</span>
-      <span style={{ fontSize: 18, lineHeight: "24px", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{value}</span>
-    </div>
   );
 }
 

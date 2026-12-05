@@ -12,15 +12,15 @@ type Fix = { latitude: number; longitude: number; accuracy: number };
 // Plain HTML markers: Leaflet's default marker images break under the bundler.
 const meIcon = L.divIcon({
   className: "",
-  iconSize: [22, 22],
-  iconAnchor: [11, 11],
-  html: '<span style="display:block;width:22px;height:22px;border-radius:50%;background:#ef6c00;border:3px solid #fff;box-shadow:0 0 0 6px rgba(239,108,0,.25),0 2px 6px rgba(0,0,0,.35)"></span>',
+  iconSize: [26, 26],
+  iconAnchor: [13, 13],
+  html: '<span class="lm-me"><i></i><b></b></span>',
 });
 const officeIcon = L.divIcon({
   className: "",
-  iconSize: [20, 20],
-  iconAnchor: [10, 10],
-  html: '<span style="display:block;width:20px;height:20px;border-radius:5px;background:#1a1512;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35)"></span>',
+  iconSize: [34, 34],
+  iconAnchor: [17, 17],
+  html: '<span class="lm-office">🏢</span>',
 });
 
 /** The geofence circle plus a margin, so the whole allowed area fits on screen. */
@@ -115,7 +115,7 @@ export default function LiveMap({ office, focus, active }: { office: Office | nu
 
   return (
     <div style={{ position: "absolute", inset: 0 }}>
-      <MapContainer center={center} zoom={fix || place ? 16 : 5} scrollWheelZoom={false} style={{ height: "100%", width: "100%" }}>
+      <MapContainer className="lm-map" center={center} zoom={fix || place ? 16 : 5} scrollWheelZoom={false} style={{ height: "100%", width: "100%" }}>
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -126,24 +126,25 @@ export default function LiveMap({ office, focus, active }: { office: Office | nu
             <Circle
               center={[office.latitude, office.longitude]}
               radius={office.radiusMeters}
-              pathOptions={{ color: "#ef6c00", weight: 1.5, dashArray: "5 5", fillOpacity: 0.07 }}
+              pathOptions={{ color: "#ef6c00", weight: 2, dashArray: "6 6", fillColor: "#ff8f2e", fillOpacity: 0.12 }}
             />
             <Marker position={[office.latitude, office.longitude]} icon={officeIcon} />
           </>
         )}
         {fix && (
           <>
-            <Circle center={[fix.latitude, fix.longitude]} radius={fix.accuracy} pathOptions={{ color: "#ef6c00", weight: 1, fillOpacity: 0.1 }} />
+            <Circle center={[fix.latitude, fix.longitude]} radius={fix.accuracy} pathOptions={{ color: "#ef6c00", weight: 1, fillColor: "#ef6c00", fillOpacity: 0.12 }} />
             <Marker position={[fix.latitude, fix.longitude]} icon={meIcon} />
           </>
         )}
       </MapContainer>
       <span
         style={{
-          position: "absolute", left: 10, bottom: 22, zIndex: 1000, padding: "3px 10px", borderRadius: 999, fontSize: 12,
-          background: "var(--mp-side)", border: "1px solid var(--mp-border)", color: problem ? "var(--mp-danger)" : "var(--mp-text)",
+          position: "absolute", left: 10, bottom: 24, zIndex: 1000, display: "inline-flex", alignItems: "center", gap: 7, padding: "5px 12px", borderRadius: 999, fontSize: 12, fontWeight: 600,
+          background: "rgba(255,255,255,0.92)", backdropFilter: "blur(6px)", boxShadow: "0 4px 12px rgba(26,21,18,0.18)", color: problem ? "#c94444" : "#1a1512",
         }}
       >
+        <span className={fix && !problem ? "live" : undefined} aria-hidden style={{ width: 8, height: 8, borderRadius: 999, background: problem ? "#c94444" : fix ? "#2e7d5b" : "#a0938b" }} />
         {problem ?? (fix ? `Live Location · Accurate to ${Math.round(fix.accuracy)} m` : "Finding your location…")}
       </span>
     </div>

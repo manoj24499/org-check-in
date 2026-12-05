@@ -305,3 +305,177 @@ html.mp-theme-fade .mp *::before,
 html.mp-theme-fade .mp *::after {
   transition: background-color 500ms ease, border-color 500ms ease, color 500ms ease, fill 500ms ease, stroke 500ms ease !important;
 }
+
+/* Calendar motion: today pulses; each holiday cell has its own themed background and moving effect. */
+@keyframes mp-glow { 0%, 100% { box-shadow: 0 6px 14px rgba(239, 108, 0, 0.3), 0 0 0 0 rgba(239, 108, 0, 0.35); } 50% { box-shadow: 0 6px 14px rgba(239, 108, 0, 0.3), 0 0 0 8px rgba(239, 108, 0, 0); } }
+@keyframes hol-fall { 0% { transform: translateY(-14px) rotate(0); opacity: 0; } 15% { opacity: 0.9; } 100% { transform: translateY(90px) rotate(200deg); opacity: 0; } }
+@keyframes hol-rise { 0% { transform: translateY(90px) scale(0.6); opacity: 0; } 20% { opacity: 0.9; } 100% { transform: translateY(-14px) scale(1.1); opacity: 0; } }
+@keyframes hol-twinkle { 0%, 100% { transform: scale(0.3); opacity: 0; } 50% { transform: scale(1.3); opacity: 1; } }
+@keyframes hol-sweep { 0% { transform: translateX(-120%) skewX(-18deg); } 60%, 100% { transform: translateX(260%) skewX(-18deg); } }
+@keyframes hol-flicker { 0%, 100% { box-shadow: 0 0 6px 0 rgba(255, 170, 40, 0.35); } 40% { box-shadow: 0 0 16px 3px rgba(255, 170, 40, 0.65); } 70% { box-shadow: 0 0 9px 1px rgba(255, 170, 40, 0.45); } }
+@keyframes hol-hue { to { filter: hue-rotate(360deg); } }
+@keyframes hol-wave { 0%, 100% { background-position: 0 0; } 50% { background-position: 0 100%; } }
+.mp .cell.cell-today { animation: mp-fade 0.4s ease forwards, mp-glow 2.4s ease-in-out 0.6s infinite; }
+.mp .hol::after { content: ""; position: absolute; inset: 0; width: 45%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent); animation: hol-sweep 4s ease-in-out infinite; pointer-events: none; }
+.mp .hol .hp { position: absolute; top: 0; font-style: normal; font-size: 11px; line-height: 1; pointer-events: none; animation: hol-fall 3s linear infinite; }
+.mp .hol-snow { background: linear-gradient(160deg, #e3f3e8, #fde3e3); }
+.mp .hol-snow .hp { color: #6aa6d8; }
+.mp .hol-sparkle { background: linear-gradient(160deg, #ece6ff, #d6ebff); }
+.mp .hol-sparkle .hp { color: #f0a500; top: auto; animation: hol-twinkle 1.8s ease-in-out infinite; }
+.mp .hol-sparkle .hp:nth-of-type(odd) { top: 38%; } .mp .hol-sparkle .hp:nth-of-type(even) { top: 62%; }
+.mp .hol-diya { background: linear-gradient(160deg, #fff0c4, #ffcf85); animation: mp-fade 0.4s ease forwards, hol-flicker 2s ease-in-out infinite; }
+.mp .hol-diya .hp { color: #e8890c; animation-name: hol-rise; top: auto; bottom: 0; }
+.mp .hol-flag { background: linear-gradient(180deg, #ffd9b0 0 33%, #ffffff 33% 66%, #cdeed6 66% 100%); background-size: 100% 200%; animation: mp-fade 0.4s ease forwards, hol-wave 4s ease-in-out infinite; }
+.mp .hol-colors { background: linear-gradient(135deg, #ffd1e6, #fff0b3, #c9ecff, #e0d1ff); animation: mp-fade 0.4s ease forwards, hol-hue 6s linear infinite; }
+.mp .hol-colors .hp { font-size: 9px; animation-name: hol-rise; top: auto; bottom: 0; }
+.mp .hol-harvest { background: linear-gradient(160deg, #fff3c4, #e5efb5); }
+.mp .hol-moon { background: linear-gradient(160deg, #e0eeff, #f1e6ff); }
+.mp .hol-moon .hp { color: #d9a400; top: auto; animation: hol-twinkle 2.2s ease-in-out infinite; }
+.mp .hol-moon .hp:nth-of-type(odd) { top: 35%; } .mp .hol-moon .hp:nth-of-type(even) { top: 65%; }
+.mp .hol-party { background: linear-gradient(160deg, #ffe3ee, #fff0d4); }
+.mp .hol-party .hp { color: #ef6c00; font-size: 14px; }
+@media (prefers-reduced-motion: reduce) { .mp .cell.cell-today, .mp .hol, .mp .hol::after, .mp .hol .hp { animation: none; opacity: 1; } .mp .hol .hp { display: none; } }
+
+/* Requests tab: cards lift on hover. */
+.mp .req-card { transition: transform 0.18s ease, box-shadow 0.18s ease; }
+.mp .req-card:hover { transform: translateY(-2px); box-shadow: 0 10px 22px rgba(26, 21, 18, 0.1); }
+.mp .req-tile { transition: transform 0.18s ease, box-shadow 0.18s ease; }
+.mp .req-tile:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(26, 21, 18, 0.12); }
+.mp .req-row { transition: background 0.15s ease; }
+.mp .req-row:hover { background: var(--mp-muted); }
+.mp .req-scroll { scrollbar-width: thin; scrollbar-color: rgba(239, 108, 0, 0.45) transparent; }
+.mp .req-scroll::-webkit-scrollbar { width: 8px; }
+.mp .req-scroll::-webkit-scrollbar-thumb { background: rgba(239, 108, 0, 0.45); border-radius: 8px; }
+.mp .leave-tile { transition: transform 0.18s ease, box-shadow 0.18s ease; }
+.mp .leave-tile:hover { transform: translateY(-3px); box-shadow: 0 10px 22px rgba(26, 21, 18, 0.1); }
+.mp .upnext-row { transition: transform 0.18s ease, background 0.18s ease; }
+.mp .upnext-row:hover { transform: translateX(4px); background: var(--mp-muted); }
+
+/* Sidebar polish (desktop only): gradient profile card, pill nav with an orange active state. */
+@media (min-width: 901px) {
+  .mp .side { padding: 24px 16px 20px; gap: 22px; background: linear-gradient(180deg, var(--mp-side) 0%, color-mix(in srgb, #ef6c00 6%, var(--mp-side)) 100%); box-shadow: 4px 0 24px rgba(26, 21, 18, 0.04); }
+  .mp .side-brand { font-size: 22px; }
+  .mp .side-profile { position: relative; overflow: hidden; padding: 14px; border-radius: 20px; border: none; background: linear-gradient(135deg, #ef6c00 0%, #ff8f2e 60%, #ffb347 100%); color: #fff; box-shadow: 0 10px 22px rgba(239, 108, 0, 0.28); }
+  .mp .side-profile::after { content: ""; position: absolute; right: -28px; top: -28px; width: 90px; height: 90px; border-radius: 999px; background: rgba(255, 255, 255, 0.16); }
+  .mp .side-profile .sub { color: rgba(255, 255, 255, 0.85); }
+  .mp .side-avatar { background: #fff; color: #c25200; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.4); }
+  .mp .side-nav { gap: 6px; }
+  .mp .side-heading { padding: 0 14px 6px; }
+  .mp .side-link { min-height: 48px; border-radius: 16px; padding: 0 10px; transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease; }
+  .mp .side-link:hover { transform: translateX(3px); }
+  .mp .side-on, .mp .side-on:hover { background: linear-gradient(135deg, #ef6c00, #ff8f2e); color: #fff; box-shadow: 0 8px 18px rgba(239, 108, 0, 0.3); transform: none; }
+  .mp .side-on::before { display: none; }
+  .mp .side-on .ico { background: rgba(255, 255, 255, 0.22); color: #fff; box-shadow: none; }
+  .mp .side-foot { padding-top: 14px; }
+}
+
+/* Birthdays: soft cards that lift on hover; today's is a gradient with a gentle bounce. */
+@keyframes bday-bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+.mp .bday { background: var(--mp-muted); transition: transform 0.18s ease, box-shadow 0.18s ease; }
+.mp .bday:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(26, 21, 18, 0.1); }
+.mp .bday-today { background: linear-gradient(135deg, #ef6c00, #ff8f2e 60%, #ffb347); color: #fff; box-shadow: 0 8px 18px rgba(239, 108, 0, 0.3); animation: bday-bounce 2.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .mp .bday-today { animation: none; } }
+
+/* Notifications: gradient header band, rounder cards, gradient icon tiles. */
+.mp-pop { border-radius: 26px; overflow: hidden; box-shadow: 0 28px 70px rgba(26, 21, 18, 0.32); }
+.mp-phead { background: linear-gradient(135deg, #ef6c00 0%, #ff8f2e 60%, #ffb347 100%); color: #fff; }
+.mp .mp-pop .tabs { margin-left: 18px !important; }
+.mp-ncard { border-radius: 18px; margin-bottom: 8px; }
+.mp-ncard.unread { background: var(--mp-ncard-unread); border-color: rgba(239, 108, 0, 0.3); box-shadow: 0 4px 12px rgba(239, 108, 0, 0.1); }
+.mp-ncard.unread::before { width: 5px; }
+.mp-nbody { padding-left: 62px; }
+.mp-ntime { background: var(--mp-primary-muted); color: var(--mp-primary-dark); }
+.mp .mp-bell:hover { background: linear-gradient(135deg, #ef6c00, #ff8f2e); color: #fff; border-color: transparent; }
+
+/* Notifications slide in from the right as a full-height drawer. */
+@keyframes mp-drawer-in { from { transform: translateX(100%); } to { transform: none; } }
+.mp-pop.mp-drawer { top: 0; right: 0; bottom: 0; width: min(440px, 100vw); display: flex; flex-direction: column; border-radius: 28px 0 0 28px; border-right: none; animation: mp-drawer-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@media (prefers-reduced-motion: reduce) { .mp-pop.mp-drawer { animation: none; } }
+
+/* Check-in panel: bigger, rounder buttons with a gradient primary, and a pill toggle. */
+.mp .ci-panel .btn { min-height: 56px; border-radius: 18px; font-size: 16px; font-weight: 700; }
+.mp .ci-panel .btn-primary { background: linear-gradient(135deg, #ef6c00, #ff8f2e); border-color: transparent; box-shadow: 0 10px 22px rgba(239, 108, 0, 0.32); }
+.mp .ci-panel .btn-primary:hover:not(:disabled) { background: linear-gradient(135deg, #e06200, #ff8f2e); box-shadow: 0 12px 26px rgba(239, 108, 0, 0.4); }
+.mp .ci-panel .btn-primary:disabled { box-shadow: none; }
+.mp .ci-panel .btn-outline { border-width: 2px; }
+.mp .ci-panel .toggle { border-radius: 18px; }
+.mp .ci-panel .toggle button { border-radius: 14px; min-height: 46px; }
+.mp .ci-panel .toggle button.on { background: linear-gradient(135deg, #ef6c00, #ff8f2e); color: #fff; box-shadow: 0 6px 14px rgba(239, 108, 0, 0.3); }
+
+/* Live map: warmer tiles, pulsing "you" dot, office badge, softer controls. */
+@keyframes lm-pulse { 0% { transform: scale(0.6); opacity: 0.7; } 100% { transform: scale(2.2); opacity: 0; } }
+.lm-map .leaflet-tile-pane { filter: saturate(0.82) sepia(0.12) contrast(1.03); }
+.lm-me { position: relative; display: block; width: 26px; height: 26px; }
+.lm-me i { position: absolute; inset: 0; border-radius: 50%; background: rgba(239, 108, 0, 0.45); animation: lm-pulse 1.8s ease-out infinite; }
+.lm-me b { position: absolute; inset: 4px; border-radius: 50%; background: linear-gradient(135deg, #ff8f2e, #ef6c00); border: 3px solid #fff; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35); box-sizing: border-box; }
+.lm-office { display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 12px; background: #fff; border: 2px solid #ef6c00; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.28); font-size: 17px; }
+.lm-map .leaflet-control-zoom { border: none !important; box-shadow: 0 4px 12px rgba(26, 21, 18, 0.2) !important; border-radius: 14px; overflow: hidden; }
+.lm-map .leaflet-control-zoom a { width: 32px; height: 32px; line-height: 32px; color: #c25200; font-weight: 700; border: none; }
+.lm-map .leaflet-control-zoom a:first-child { border-bottom: 1px solid rgba(26, 21, 18, 0.08); }
+.lm-map .leaflet-control-attribution { background: rgba(255, 255, 255, 0.75); border-radius: 10px 0 0 0; font-size: 10px; }
+@media (prefers-reduced-motion: reduce) { .lm-me i { animation: none; } }
+
+/* Request buttons: tinted pills with a coloured icon chip. */
+.mp .req-btn { white-space: nowrap; display: inline-flex; align-items: center; gap: 10px; min-height: 46px; padding: 5px 18px 5px 6px; border-radius: 999px; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer; color: var(--mp-text); background: color-mix(in srgb, var(--rc) 10%, var(--mp-surface)); border: 1px solid color-mix(in srgb, var(--rc) 28%, transparent); transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease; }
+.mp .req-btn-ico { width: 34px; height: 34px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; color: #fff; background: var(--rc); box-shadow: 0 4px 10px color-mix(in srgb, var(--rc) 40%, transparent); transition: transform 0.25s ease; }
+.mp .req-btn:hover { transform: translateY(-2px); background: color-mix(in srgb, var(--rc) 16%, var(--mp-surface)); box-shadow: 0 8px 18px color-mix(in srgb, var(--rc) 25%, transparent); }
+.mp .req-btn:hover .req-btn-ico { transform: rotate(-12deg) scale(1.08); }
+.mp .req-btn:active { transform: scale(0.97); }
+.mp .req-btn:focus-visible { outline: 2px solid var(--rc); outline-offset: 2px; }
+
+/* Header bell sits in the middle of the decorative circles on the right (the circles' centre is 90px from the right edge, 40px from the top). */
+@media (min-width: 721px) {
+  .mp .hdr-bell { position: absolute !important; right: 66px; top: 16px; z-index: 2; }
+}
+
+/* Calmer palette: orange is an accent (active nav, primary buttons, today), not the wallpaper. */
+.mp { --mp-page: #f4f1ee; }
+.mp .blob, .mp .bubble { opacity: 0.18 !important; }
+@media (min-width: 901px) {
+  .mp .side { background: var(--mp-side); box-shadow: none; }
+  .mp .side-profile { background: linear-gradient(135deg, #2b2320 0%, #4a3b33 100%); box-shadow: 0 8px 18px rgba(26, 21, 18, 0.2); }
+  .mp .side-profile::after { background: rgba(255, 255, 255, 0.07); }
+  .mp .side-avatar { color: #2b2320; }
+}
+.mp-phead { background: linear-gradient(135deg, #2b2320 0%, #4a3b33 100%) !important; }
+.mp .mp-bell:hover { background: var(--mp-muted); color: var(--mp-primary-dark); border-color: var(--mp-border); }
+.mp .bday-today { background: linear-gradient(135deg, #2b2320, #4a3b33); box-shadow: 0 8px 18px rgba(26, 21, 18, 0.2); }
+
+/* Small screens: an odd last tile fills the row; calendar cells show just the date and status dot. */
+/* Cards are containers, so an odd last tile fills the row only when the card is too narrow for three columns. */
+.mp #leave, .mp #insights > div:first-child, .mp #insights > div > .card:first-child { container-type: inline-size; }
+@container (max-width: 349px) { .fit-grid > :last-child:nth-child(odd) { grid-column: 1 / -1; } }
+@media (max-width: 560px) {
+  .mp .cell { min-height: 52px !important; padding: 8px 6px 6px 8px !important; border-radius: 12px !important; }
+  .mp .cell .cell-tag { display: none; }
+  .mp .cell > span:first-child { gap: 2px; }
+}
+@media (max-width: 560px) {
+  .mp .req-wrap { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .mp .req-wrap > p { grid-column: 1 / -1; }
+  .mp .req-btn { flex-direction: column; justify-content: center; gap: 6px; padding: 10px 4px; min-height: 0; border-radius: 18px; font-size: 12px; }
+  .mp .ends-lbl { display: none; }
+}
+
+/* Dark theme polish. */
+html[data-mp-theme="dark"] .mp .side-profile { background: linear-gradient(135deg, #5a4538 0%, #7a5b47 100%); box-shadow: 0 8px 18px rgba(0, 0, 0, 0.35); }
+html[data-mp-theme="dark"] .mp .side-profile::after { background: rgba(255, 255, 255, 0.1); }
+html[data-mp-theme="dark"] .mp .dd-hero { background: linear-gradient(135deg, #4a3a30 0%, #6b5143 100%) !important; }
+html[data-mp-theme="dark"] .mp .now-tag { background: #f3ece6 !important; color: #1a1512 !important; }
+html[data-mp-theme="dark"] .mp .now-tag span { background: #f3ece6 !important; }
+html[data-mp-theme="dark"] .mp-phead { background: linear-gradient(135deg, #5a4538 0%, #7a5b47 100%) !important; }
+html[data-mp-theme="dark"] .mp .bday-today { background: linear-gradient(135deg, #5a4538, #7a5b47); }
+/* the map goes dark with the page; markers and controls stay as they are */
+html[data-mp-theme="dark"] .lm-map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.92) saturate(0.7); }
+html[data-mp-theme="dark"] .mp .leaflet-container { background: #1d1712; }
+/* holiday cells: deep tinted tiles with light text */
+html[data-mp-theme="dark"] .mp .hol-snow { background: linear-gradient(160deg, rgba(79, 192, 141, 0.28), rgba(240, 138, 138, 0.28)); }
+html[data-mp-theme="dark"] .mp .hol-sparkle { background: linear-gradient(160deg, rgba(124, 140, 240, 0.3), rgba(90, 170, 240, 0.25)); }
+html[data-mp-theme="dark"] .mp .hol-diya { background: linear-gradient(160deg, rgba(255, 190, 80, 0.3), rgba(239, 108, 0, 0.35)); }
+html[data-mp-theme="dark"] .mp .hol-flag { background: linear-gradient(180deg, rgba(239, 140, 40, 0.35) 0 33%, rgba(255, 255, 255, 0.18) 33% 66%, rgba(79, 192, 141, 0.32) 66% 100%); background-size: 100% 200%; }
+html[data-mp-theme="dark"] .mp .hol-colors { background: linear-gradient(135deg, rgba(255, 130, 180, 0.35), rgba(255, 220, 90, 0.3), rgba(110, 190, 255, 0.3), rgba(170, 130, 255, 0.35)); }
+html[data-mp-theme="dark"] .mp .hol-harvest { background: linear-gradient(160deg, rgba(255, 210, 90, 0.28), rgba(150, 190, 80, 0.28)); }
+html[data-mp-theme="dark"] .mp .hol-moon { background: linear-gradient(160deg, rgba(110, 160, 255, 0.28), rgba(170, 120, 240, 0.28)); }
+html[data-mp-theme="dark"] .mp .hol-party { background: linear-gradient(160deg, rgba(255, 120, 170, 0.28), rgba(255, 190, 90, 0.28)); }
+html[data-mp-theme="dark"] .mp .hol > span, html[data-mp-theme="dark"] .mp .hol > span > span:first-child { color: #f3ece6 !important; }
+html[data-mp-theme="dark"] .mp .hol::after { background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.18), transparent); }
