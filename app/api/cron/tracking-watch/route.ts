@@ -28,15 +28,24 @@ async function handle(req: NextRequest) {
   if (!authorized(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const now = new Date();
-  const silent = await findSilentFieldWorkers(undefined, now);
+  const silent = await findSilentFieldWorkers(undefined, now, "all");
   let alerted = 0;
+  // Someone who checks in on the kiosk and has no phone app has no push token: nudging them would only log a
+  // "not delivered" event every half hour.
+  const withPhone = new Set(
+    (await prisma.pushToken.findMany({ where: { userId: { in: silent.map((w) => w.userId) } }, select: { userId: true } })).map(
+      (t) => t.userId,
+    ),
+  );
   for (const w of silent) {
     if (w.silentMs > GIVE_UP_AFTER_MS) continue;
+    if (!withPhone.has(w.userId)) continue;
     if (w.trackingAlertSentAt && now.getTime() - w.trackingAlertSentAt.getTime() < REALERT_AFTER_MS) continue;
     await sendPushNotification(
       w.userId,
       "Location sharing has stopped",
-      "Open the Inzivo app so your route keeps recording. Check that location is set to “Allow all the time” and battery saving is off for the app.",
+      "Tap to open Inzivo and resume it. If it keeps stopping, set location to “Allow all the time” and turn battery saving off for the app.",
+      { type: "tracking_stopped" },
     );
     await prisma.attendance.update({ where: { id: w.attendanceId }, data: { trackingAlertSentAt: now } });
     alerted++;

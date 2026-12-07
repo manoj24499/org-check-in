@@ -28,12 +28,19 @@ export interface SilentFieldWorker {
  * their pings are what detect leaving and arriving (Office / Transit / Home). Optionally
  * limited to one organization.
  */
-export async function findSilentFieldWorkers(organizationId?: string, now = new Date()): Promise<SilentFieldWorker[]> {
+export async function findSilentFieldWorkers(
+  organizationId?: string,
+  now = new Date(),
+  // "field" (default): Field check-ins and Hybrid employees, what the admin notification lists.
+  // "all": every employee with an open check-in, whatever the work mode. Office and work-from-home phones going
+  // quiet also matter (auto check-out and the live status depend on their pings), so the push nudge covers them.
+  scope: "field" | "all" = "field",
+): Promise<SilentFieldWorker[]> {
   const since = new Date(now.getTime() - 20 * 3600 * 1000);
   const checkIns = await prisma.attendance.findMany({
     where: {
       type: "CHECK_IN",
-      OR: [{ checkInMode: "FIELD" }, { user: { workMode: "HYBRID" } }],
+      ...(scope === "all" ? {} : { OR: [{ checkInMode: "FIELD" }, { user: { workMode: "HYBRID" } }] }),
       timestamp: { gte: since },
       user: { active: true, role: "EMPLOYEE", ...(organizationId ? { organizationId } : {}) },
     },

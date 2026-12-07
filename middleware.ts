@@ -28,10 +28,14 @@ export default auth((req) => {
   const isEmployeeRoute = nextUrl.pathname.startsWith("/my-page");
 
   if (isAdminRoute && role !== "ADMIN") {
+    // Leave a trace of why: "none" = no valid sign-in cookie any more; "EMPLOYEE" = an employee sign-in in this same
+    // browser replaced the admin one (they share one cookie).
+    console.warn(`[middleware] ${nextUrl.pathname} -> /login/admin (session role: ${role ?? "none"})`);
     return NextResponse.redirect(new URL("/login/admin", nextUrl));
   }
 
   if (isEmployeeRoute && role !== "EMPLOYEE") {
+    console.warn(`[middleware] ${nextUrl.pathname} -> /login/employee (session role: ${role ?? "none"})`);
     return NextResponse.redirect(new URL("/login/employee", nextUrl));
   }
 
