@@ -258,3 +258,117 @@ The message says "calendar" but nothing is about the calendar:
 **Docs update (this day):** `DOCUMENTATION.md` brought up to date with all commits from 30 Nov to 3 Dec (sections
 listed at each item above: § 8, § 10.2, § 10.7, § 10.9, § 10.10, § 12, § 14, § 15, § 16, § 17, § 19, § 21, § 22).
 Mobile app: no code changes; its docs note the `LEFT_AREA` stop reason — see `../checkin-native/changelog/CHANGELOG.md`.
+*(Correction, 4 Dec: the phone app did have code changes on 1 Dec and 3 Dec; they were not in its folder yet when this
+was written. See the phone app's changelog.)*
+
+Later the same day:
+
+| Time (IST) | Commit | Author | Message |
+|---|---|---|---|
+| 16:04 | `9d1c69e` | sakthi5 | Docs updated for changelog and documentation (30 Nov to 3 Dec) — also carried the `MyPageSidebar.tsx` scroll change noted under 2 Dec |
+| 18:13 | `2d4b096` | manoj24499 | dept and role added |
+
+- **Department and role (job title) per employee.** Migration **`20261203000000_user_work_profile`** adds nullable
+  `User.department` and `User.jobTitle` (TEXT). New `lib/workProfile.ts` → `cleanWorkField()` (trim, collapse spaces,
+  capitalise all-lowercase words, 2–80 characters or null).
+- First version let the **employee** fill them in (My Page `WorkProfilePrompt` popup, `POST /api/mobile/me/work-profile`)
+  and the admin set them on the employee page, the Add Employee form and the bulk CSV. Both were narrowed on 4 Dec (below).
+
+## 2026-12-04
+
+| Time (IST) | Commit | Author | Message |
+|---|---|---|---|
+| 11:57 | `4c75aad` | manoj24499 | localhost bypass added |
+| 12:59 | `a39807a` | manoj24499 | added cancel buttons in the application |
+| 13:06 | `508c681` | manoj24499 | now admon can only set the role and dept |
+| 16:49 | `53bedb3` | manoj24499 | auto checkout duration changed to 20min |
+| 16:56 | `315fb3c` | manoj24499 | removed the department role only applied |
+
+**Role (job title): admin only, department dropped** (`508c681`, `315fb3c`)
+- Employees can no longer enter it: `WorkProfilePrompt.tsx` and `POST /api/mobile/me/work-profile` were deleted.
+- Department is gone from every screen and API (Add Employee form, bulk CSV, employee page, My Page, `GET /api/mobile/me`).
+  The `User.department` column stays in the database, unused.
+- Admin sets the role on the employee page (**Role** card, `EmployeeWorkProfileEditor.tsx`, Save / Clear →
+  `PATCH /api/admin/employees/[id]` `{action: "set-work-profile", jobTitle}`; 400 "Enter a role of 2 to 80 characters."),
+  in the Add Employee form, or in the bulk CSV's optional **Role** column (7th column, 80 characters at most).
+- Shown under the employee's name on My Page and in the phone app (`jobTitle` in `GET /api/mobile/me`), read-only.
+
+**Roles filled in for 30 employees (data change, no code).** On request, the job title of 30 employees of the Default
+Organization was set from the role list the user supplied (Deepika Sunilkumar → Azure Data Engineer … Sam Daniel →
+Junior Power BI / SSRS Developer). Only `User.jobTitle` was written, in one transaction, matched by employee code **and**
+current name; names, departments and everything else were left as they were. Short names on the list were matched to
+the full names in the app (e.g. "Himabindu" → Himabindu Marrapu EMP113, "Kalai Selven" → Kalaiselvan EMP138);
+"Keerthana" is **EMP142** (confirmed by the user), not Keerthana F (EMP040).
+
+**OFFICE auto check-out now waits 20 minutes** (`53bedb3`)
+- Before: checked out as soon as 3 readings in a row were outside the office. Now: only after
+  **`LEFT_OFFICE_CHECKOUT_AFTER_MS` = 20 min** continuously outside (`lib/autoCheckout.ts`). The time outside is counted
+  back through recent precise pings (`continuousOutsideSince` in `app/api/kiosk/location/route.ts`); a gap wider than
+  the streak gap ends the run. The check-out is still recorded at the moment they left.
+- Meanwhile the usual 5-minute warning and pause apply. The warning for OFFICE employees now adds "After 20 minutes
+  away you'll be checked out."; the push/attendance text says "away from the office area for 20 minutes".
+- A permission (pending or approved) covering that time still prevents it.
+
+**Kiosk "Check in again"** (`a39807a`, `app/kiosk/KioskClient.tsx`)
+- When the employee checked out earlier today and may resume (`canResume` from `/api/kiosk/status`), the kiosk shows a
+  **Check in again** button instead of Check in / Check out, the status reads "· Checked out", and a note explains that
+  the time away is recorded as a break. Sends `action: "RESUME"` with photo and location, like a check-in.
+
+**For the phone app** (`a39807a`)
+- New **`GET /api/mobile/me/birthdays`**: next 5 birthdays in the organization (active employees with a date of birth),
+  day and month only, `inDays`, `isYou`; 29 Feb falls on 28 Feb in other years.
+- `GET /api/mobile/me/leave-requests` now includes `markedByAdmin` (leave the admin entered can't be cancelled from the phone).
+
+**My Page check-in card stays in sync** (`4c75aad`, `components/EmployeeCheckIn.tsx`)
+- While checked in (any work mode, not only FIELD) the status is re-read every 30 s and whenever the tab comes back into
+  view, so an auto check-out, or a check-out from the kiosk or phone, shows up without a manual refresh.
+- Pressing Check out on a page that was out of date no longer leaves it stuck: on the 409 "already checked out" answer
+  the page updates and says "You were already checked out (the session ended earlier), so this page has been updated."
+
+**Browser binding is skipped on a development server** (`4c75aad`, `lib/auth.ts`)
+- When `NODE_ENV` is not `production` (`next dev`), employee sign-in sends no browser id, so testing on localhost against
+  the same database no longer asks for browser approval or signs the live browser out. Production is unchanged
+  (decided by `NODE_ENV`, not the Host header).
+
+**Docs update (this day):** `DOCUMENTATION.md` updated for all of the above (§ 8, § 10.2, new § 10.14 Role, § 11.3,
+§ 12, § 14, § 16, § 21, § 22). Phone app changes of 1, 3 and 4 Dec are in `../checkin-native/changelog/CHANGELOG.md`.
+
+## 2026-12-05
+
+| Time (IST) | Commit | Author | Message |
+|---|---|---|---|
+| 10:58 | `1367809` | manoj24499 | dark theme added for my page |
+| 16:10 | `98bf609` | manoj24499 | my page UI changed |
+
+Both are My Page look-and-feel only: no API, database or check-in rule changed.
+
+**Dark theme for My Page** (`1367809`)
+- New sidebar row **Light theme / Dark theme** (`components/mypage/MyPageThemeToggle.tsx`) switches My Page between
+  light and dark with a half-second colour fade. The choice is saved in the browser (localStorage **`mp_theme`**);
+  with nothing saved, My Page follows the computer's light/dark setting.
+- `components/mypage/MyPageThemeScript.tsx` (in `app/my-page/layout.tsx`) sets `data-mp-theme` on `<html>` before the
+  page paints, so dark-mode users don't see a white flash.
+- Dark colours live in `app/my-page/mypage.css` under `html[data-mp-theme="dark"] .mp`. Hard-coded colours in My Page
+  components were swapped for new CSS variables (`--mp-ink`, `--mp-solid`, `--mp-side`, `--mp-seg`, `--mp-scrim`,
+  `--mp-warn-text`, …). Only My Page is affected: the admin side keeps its own theme.
+
+**My Page redesign** (`98bf609`)
+- **Header:** gradient initials avatar and gradient first name; notification bell moved into its own slot.
+- **Check-in card:** rounder card with shadow; status pill; bigger timer. The day timeline is now taller: the shift
+  window is shaded, hour ticks sit under the track, a **"Now 3:45 PM"** tag marks the current time, breaks are
+  striped, and the shift-end line is labelled. The legend items are pills.
+- **Live map:** new "you" marker and an office 🏢 marker; the status label has a live green dot.
+- **Notifications:** now a **drawer that slides in from the right** (full height, up to 440 px wide) with a coloured
+  header ("N new" / "All caught up"); icons use colour gradients by tone.
+- **Cards:** summary tiles regrouped ("On Time", "Leave Used · This year"; Permissions / Overtime tiles with icons);
+  casual leave colour changed to blue `#5b6bd6`.
+- **Requests tab:** Pending / Approved / Declined tiles now **filter the list** ("Pending Requests · 3", **Show All**
+  to reset); hover effects on cards and rows; thin orange scrollbar.
+- **Calendar:** today's cell glows; **holidays get a themed tile** chosen from the holiday name (Christmas ❄,
+  New Year ✦, Diwali 🪔, Republic/Independence/Gandhi 🇮🇳, Holi 🎨, Pongal/Onam/Vishu… 🌾, Eid/Ramzan… 🌙, otherwise 🎉),
+  animated unless the computer asks for reduced motion.
+- **Day Details:** Check In / Check Out stats got arrow icons and colours.
+- **Request buttons** (Leave / Permission / Overtime) got icons; **Upcoming birthdays** got coloured avatars.
+- `package-lock.json`: two unused `@emnapi` entries removed (no dependency versions changed).
+
+**Docs update (7 Dec):** `DOCUMENTATION.md` § 14 (My Page), § 15.9 (new components), § 22 (quirks) and header.
