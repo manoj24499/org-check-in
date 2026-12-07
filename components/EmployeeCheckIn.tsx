@@ -146,7 +146,12 @@ export default function EmployeeCheckIn({ employeeCode, firstName, requests, foo
 
   const loadStatus = useCallback(async () => {
     try {
-      const res = await fetch(`/api/kiosk/status?employeeCode=${encodeURIComponent(employeeCode)}`, { cache: "no-store" });
+      const res = await fetch(`/api/kiosk/status?employeeCode=${encodeURIComponent(employeeCode)}`, { cache: "no-store", headers: { "x-my-page": "1" } });
+      if (res.status === 401) {
+        // Signed out behind the page's back: don't keep showing a zero timer, go and sign in again.
+        window.location.assign("/login/employee?expired=1");
+        return;
+      }
       if (res.ok) setStatus(await res.json());
     } catch {
       // The buttons still work; the server decides on every press.

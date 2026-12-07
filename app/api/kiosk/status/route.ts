@@ -53,6 +53,12 @@ export async function GET(req: NextRequest) {
   if (!auth && req.headers.get("authorization")?.startsWith("Bearer ")) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  // The same for My Page: its poll says it is a signed-in page (x-my-page). If that sign-in is gone (expired or
+  // dropped), answering as an anonymous kiosk made the page show "Not checked in" and 00:00:00 while the employee
+  // was still working. A 401 lets the page say so and send them to sign in.
+  if (!auth && req.headers.get("x-my-page") === "1") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   const orgId = auth
     ? auth.organizationId
     : (await resolveActiveOrgBySlug(req.nextUrl.searchParams.get("orgSlug") ?? "default"))?.id;

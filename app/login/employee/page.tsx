@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import AuthSplit, { EMPLOYEE_PANEL } from "@/components/AuthSplit";
@@ -32,6 +32,16 @@ export default function EmployeeLoginPage() {
   const [redirecting, setRedirecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
+
+  // My Page sends people here (?expired=1) when its sign-in stopped working while the page was open. The usual
+  // cause is the admin console being signed in in the same browser: admin and employee share one sign-in cookie.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("expired") === "1") {
+      setError(
+        "Your session ended. This happens when the admin console is signed in in this same browser (they share one sign-in). Sign in again, or use a separate browser or profile for admin.",
+      );
+    }
+  }, []);
 
   async function handleEmployeeSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();

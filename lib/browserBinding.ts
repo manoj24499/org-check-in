@@ -108,7 +108,14 @@ export async function isEmployeeBrowserSessionStale(userId: string, browserId: s
     entry = { at: Date.now(), boundBrowserId: user?.boundBrowserId ?? null };
     cache.set(userId, entry);
   }
-  return entry.boundBrowserId !== browserId;
+  const stale = entry.boundBrowserId !== browserId;
+  // Dropping a session signs the employee out, so leave a trace of why (ids shortened; they are not secrets worth logging).
+  if (stale) {
+    console.warn(
+      `[browserBinding] session dropped for ${userId}: its browser ${browserId.slice(0, 8)} is not the registered one (${entry.boundBrowserId ? entry.boundBrowserId.slice(0, 8) : "none registered"})`,
+    );
+  }
+  return stale;
 }
 
 /** Drops the remembered answer so a change takes effect at once on this server. */

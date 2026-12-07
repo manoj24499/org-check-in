@@ -8,6 +8,8 @@ import { getSignInPreloader, hideSignInPreloader, subscribeSignInPreloader } fro
 
 /** The screen stays up at least this long from the moment the password or PIN was accepted. */
 const MIN_MS = 5000;
+/** The admin console gets a shorter minimum: admins sign in often and want to get straight in. */
+const ADMIN_MIN_MS = 2000;
 const FADE_MS = 450;
 /** Safety net: never leave the screen up forever if the destination never opens. */
 const MAX_MS = 30_000;
@@ -27,7 +29,8 @@ export default function SignInPreloaderHost() {
 
   useEffect(() => {
     if (!startedAt || !arrived) return;
-    const wait = Math.max(600, MIN_MS - (Date.now() - startedAt));
+    const minMs = variant === "admin" ? ADMIN_MIN_MS : MIN_MS;
+    const wait = Math.max(600, minMs - (Date.now() - startedAt));
     const t1 = setTimeout(() => setFading(true), wait);
     const t2 = setTimeout(() => {
       hideSignInPreloader();
@@ -37,7 +40,7 @@ export default function SignInPreloaderHost() {
       clearTimeout(t1);
       clearTimeout(t2);
     };
-  }, [startedAt, arrived]);
+  }, [startedAt, arrived, variant]);
 
   useEffect(() => {
     if (!startedAt) return;
