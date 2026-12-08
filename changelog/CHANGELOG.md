@@ -383,3 +383,10 @@ Both are My Page look-and-feel only: no API, database or check-in rule changed.
   picker and the **Hybrid** home picker (`WfhLocationTable.tsx`). Clicking or dragging to set the pin works the same in
   both views. No CSP change needed (`server.arcgisonline.com` was already allowed in `next.config.ts`).
 - Docs: `DOCUMENTATION.md` § 15 (OfficeLocationForm row).
+
+## 2026-12-08
+
+**Code change (not committed yet):** My Page dark theme fix on the check-in camera (`components/EmployeeCheckIn.tsx`).
+- The **Retake** button and the top-left **"Camera Ready" / "Preparing Camera…"** label had a fixed white background,
+  so in dark theme their (light) text was invisible. They now use the theme colours (`--mp-solid` / `--mp-side` with
+  `--mp-text`): white with dark text in light theme, dark with light text in dark theme.

@@ -613,7 +613,7 @@ export default function EmployeeCheckIn({ employeeCode, firstName, requests, foo
                 <img src={shot} alt="Your photo" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", transform: "scaleX(-1)" }} />
               )}
               {!shot && (
-                <div style={{ position: "absolute", left: 10, top: 10, display: "inline-flex", alignItems: "center", gap: 6, padding: "3px 10px", borderRadius: 999, background: "rgba(255,255,255,0.92)", border: "1px solid var(--mp-border)", fontSize: 12 }}>
+                <div style={{ position: "absolute", left: 10, top: 10, display: "inline-flex", alignItems: "center", gap: 6, padding: "3px 10px", borderRadius: 999, background: "var(--mp-side)", color: "var(--mp-text)", border: "1px solid var(--mp-border)", fontSize: 12 }}>
                   <span className={cameraReady ? undefined : "live"} style={{ width: 6, height: 6, borderRadius: 999, background: cameraReady ? "var(--mp-success)" : "var(--mp-text3)" }} />
                   {cameraReady ? "Camera Ready" : "Preparing Camera…"}
                 </div>
@@ -640,7 +640,7 @@ export default function EmployeeCheckIn({ employeeCode, firstName, requests, foo
                   disabled={busy}
                   style={{
                     position: "absolute", left: "50%", bottom: 14, transform: "translateX(-50%)", display: "inline-flex", alignItems: "center", gap: 6,
-                    padding: "8px 16px", borderRadius: 999, background: "rgba(255,255,255,0.95)", border: "1px solid var(--mp-border)",
+                    padding: "8px 16px", borderRadius: 999, background: "var(--mp-solid)", border: "1px solid var(--mp-border)",
                     fontSize: 14, fontWeight: 600, cursor: "pointer", color: "var(--mp-text)",
                   }}
                 >
