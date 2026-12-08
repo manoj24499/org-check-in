@@ -372,3 +372,21 @@ Both are My Page look-and-feel only: no API, database or check-in rule changed.
 - `package-lock.json`: two unused `@emnapi` entries removed (no dependency versions changed).
 
 **Docs update (7 Dec):** `DOCUMENTATION.md` § 14 (My Page), § 15.9 (new components), § 22 (quirks) and header.
+
+## 2026-12-07
+
+**Code change (not committed yet):** satellite view on the admin **Office location** page.
+- `components/OfficeLocationMap.tsx` now has a top-right layer switch: **Street map** (default) or **Satellite + names**
+  (Esri World Imagery with the place-names overlay, max zoom 19 — the same layers the live employees map uses). Helps
+  place the pin on the right building.
+- That one map is used by all three editors on the page, so it applies to the **office location**, the **WFH** home
+  picker and the **Hybrid** home picker (`WfhLocationTable.tsx`). Clicking or dragging to set the pin works the same in
+  both views. No CSP change needed (`server.arcgisonline.com` was already allowed in `next.config.ts`).
+- Docs: `DOCUMENTATION.md` § 15 (OfficeLocationForm row).
+
+## 2026-12-08
+
+**Code change (not committed yet):** My Page dark theme fix on the check-in camera (`components/EmployeeCheckIn.tsx`).
+- The **Retake** button and the top-left **"Camera Ready" / "Preparing Camera…"** label had a fixed white background,
+  so in dark theme their (light) text was invisible. They now use the theme colours (`--mp-solid` / `--mp-side` with
+  `--mp-text`): white with dark text in light theme, dark with light text in dark theme.

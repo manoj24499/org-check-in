@@ -860,7 +860,7 @@ All in `components/` (88 files as of 26 Nov). Paths below are relative to that f
 | `EmployeePicker.tsx` / `MultiEmployeePicker.tsx` | Search & pick employees | – | client-side only |
 | `WfhLocationTable.tsx` | WFH / Hybrid home locations (+ 2nd home for WFH) | `PATCH …/{id}` actions | remove ignores failures |
 | `FieldLocationTable.tsx` | Field ("Anywhere") roster | `PATCH …/{id}` `set-field-mode` / `clear-wfh-location` | remove ignores failures |
-| `OfficeLocationForm.tsx` + `OfficeLocationMap.tsx` | Office lat/lng/radius with draggable map | `PUT /api/admin/office-location` | defaults to Delhi 28.6139, 77.209 / 50 m; tries browser location; marker icons from unpkg CDN |
+| `OfficeLocationForm.tsx` + `OfficeLocationMap.tsx` | Office lat/lng/radius with draggable map; since 7 Dec a top-right **Street map / Satellite + names** switch (Esri imagery + place names, as on the live map). The same map is used for the WFH and Hybrid home pickers (`WfhLocationTable.tsx`) | `PUT /api/admin/office-location` | defaults to Delhi 28.6139, 77.209 / 50 m; tries browser location; marker icons from unpkg CDN |
 
 ### 15.4 Field workers & location history
 | Component | What | API & timing | Gotchas |
