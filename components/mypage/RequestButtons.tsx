@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { CalendarPlus, Hourglass, Loader2, Moon } from "lucide-react";
+import { CalendarPlus, Check, Hourglass, Loader2, Moon, PencilLine } from "lucide-react";
 
 type LeaveOption = { type: "CASUAL" | "SICK" | "EARNED"; label: string; remaining: number };
 
@@ -12,23 +12,68 @@ function istToday(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
 }
 
-const TITLE = { leave: "Request Leave", permission: "Request Permission", overtime: "Request Overtime" } as const;
+const TITLE = { leave: "Request Leave", permission: "Request Permission", overtime: "Request Overtime", manual: "Request Manual Entry" } as const;
+
+/** How far back a manual entry may reach (MANUAL_ENTRY_MAX_DAYS_BACK in lib/manualEntry.ts). */
+const MANUAL_DAYS_BACK = 7;
+
+const KIND_META = {
+  leave: { Icon: CalendarPlus, c: "#ef6c00", sub: "Ask for days off. Your admin decides." },
+  permission: { Icon: Hourglass, c: "#5b6bd6", sub: "A short break while you are checked in." },
+  overtime: { Icon: Moon, c: "#2e7d5b", sub: "Let your admin know you are working late." },
+  manual: { Icon: PencilLine, c: "#8a4fc4", sub: "Fix a day the device missed. Your admin decides." },
+} as const;
+
+/** Current IST clock time as HH:mm. */
+function istNowHHmm(): string {
+  return new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date());
+}
+
+function addMinutes(hhmm: string, add: number): string {
+  const [h, m] = hhmm.split(":").map(Number);
+  const total = Math.min(23 * 60 + 59, h * 60 + m + add);
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+}
+
+function minutesBetween(from: string, to: string): number {
+  const [fh, fm] = from.split(":").map(Number);
+  const [th, tm] = to.split(":").map(Number);
+  return th * 60 + tm - (fh * 60 + fm);
+}
+
+function durationLabel(mins: number): string {
+  if (mins < 60) return `${mins} min`;
+  return mins % 60 === 0 ? `${mins / 60} h` : `${Math.floor(mins / 60)} h ${mins % 60} min`;
+}
+
+function istDaysAgo(n: number): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date(Date.now() - n * 86_400_000));
+}
 
 export default function RequestButtons({ leaveOptions }: { leaveOptions: LeaveOption[] }) {
   const router = useRouter();
-  const [open, setOpen] = useState<null | "leave" | "permission" | "overtime">(null);
+  const [open, setOpen] = useState<null | "leave" | "permission" | "overtime" | "manual">(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [sent, setSent] = useState<string | null>(null);
+  // The success card shown after a request went through: what was sent and what happens next.
+  const [sent, setSent] = useState<{ title: string; message: string } | null>(null);
   const [leaveType, setLeaveType] = useState<LeaveOption["type"]>(leaveOptions[0]?.type ?? "CASUAL");
   // The leave dates are controlled so the end date follows the start date (it can never be before it).
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  // The permission window is controlled so the quick-pick chips and the duration summary can follow it.
+  const [permFrom, setPermFrom] = useState("");
+  const [permTo, setPermTo] = useState("");
 
-  function openDialog(kind: "leave" | "permission" | "overtime") {
+  function openDialog(kind: "leave" | "permission" | "overtime" | "manual") {
     const day = istToday();
     setStartDate(day);
     setEndDate(day);
+    if (kind === "permission") {
+      const now = istNowHHmm();
+      setPermFrom(now);
+      setPermTo(addMinutes(now, 30));
+    }
     setOpen(kind);
   }
 
@@ -64,6 +109,17 @@ export default function RequestButtons({ leaveOptions }: { leaveOptions: LeaveOp
             reason: String(f.get("reason") ?? "").trim() || undefined,
           }),
         });
+      } else if (open === "manual") {
+        res = await fetch("/api/mobile/me/manual-entry-requests", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            date: String(f.get("date")),
+            checkIn: String(f.get("checkIn") ?? "") || undefined,
+            checkOut: String(f.get("checkOut")),
+            reason: String(f.get("reason") ?? "").trim(),
+          }),
+        });
       } else if (open === "overtime") {
         res = await fetch("/api/mobile/me/overtime", {
           method: "POST",
@@ -92,14 +148,15 @@ export default function RequestButtons({ leaveOptions }: { leaveOptions: LeaveOp
       }
       setSent(
         open === "leave"
-          ? "Leave request sent. You'll see it under Requests once it's reviewed."
-          : open === "overtime"
-            ? "Overtime noted. Check out when you finish and add a short work summary."
-            : "Permission request sent.",
+          ? { title: "Leave request sent", message: "Your admin has been notified. You'll see the decision under Requests." }
+          : open === "manual"
+            ? { title: "Manual entry request sent", message: "Your admin has been notified and will review it. You'll see the decision under Requests." }
+            : open === "overtime"
+              ? { title: "Overtime noted", message: "Your admin can see it. Check out when you finish and add a short work summary." }
+              : { title: "Permission request sent", message: "Your admin has been notified. Time outside your area isn't counted against you once it's approved." },
       );
       close();
       router.refresh();
-      setTimeout(() => setSent(null), 6000);
     } catch {
       setError("Network error. Please try again.");
       setBusy(false);
@@ -115,6 +172,7 @@ export default function RequestButtons({ leaveOptions }: { leaveOptions: LeaveOp
           { kind: "leave", label: "Leave", Icon: CalendarPlus, c: "#ef6c00" },
           { kind: "permission", label: "Permission", Icon: Hourglass, c: "#5b6bd6" },
           { kind: "overtime", label: "Overtime", Icon: Moon, c: "#2e7d5b" },
+          { kind: "manual", label: "Manual entry", Icon: PencilLine, c: "#8a4fc4" },
         ] as const).map(({ kind, label, Icon, c }) => (
           <button key={kind} type="button" className="req-btn" aria-label={TITLE[kind]} title={TITLE[kind]} style={{ ["--rc" as string]: c }} onClick={() => openDialog(kind)}>
             <span className="req-btn-ico" aria-hidden>
@@ -123,18 +181,45 @@ export default function RequestButtons({ leaveOptions }: { leaveOptions: LeaveOp
             {label}
           </button>
         ))}
-        {sent && (
-          <p role="status" style={{ margin: 0, fontSize: 13, color: "var(--mp-success)", flexBasis: "100%" }}>
-            {sent}
-          </p>
-        )}
       </div>
+
+      {sent &&
+        createPortal(
+          <div className="mp mp-modal" style={{ minHeight: 0, background: "var(--mp-scrim)" }} onMouseDown={(e) => e.target === e.currentTarget && setSent(null)}>
+            <div className="mp-dialog mp-success" role="status" aria-live="polite" style={{ alignItems: "center", textAlign: "center" }}>
+              <span className="mp-success-badge" aria-hidden>
+                <Check size={30} strokeWidth={3} />
+              </span>
+              <h2 style={{ margin: 0 }}>{sent.title}</h2>
+              <p style={{ margin: 0, color: "var(--mp-text2)", fontSize: 14, lineHeight: 1.5 }}>{sent.message}</p>
+              <button type="button" className="btn btn-primary" style={{ alignSelf: "stretch" }} onClick={() => setSent(null)} autoFocus>
+                Done
+              </button>
+            </div>
+          </div>,
+          document.body,
+        )}
 
       {open &&
         createPortal(
           <div className="mp mp-modal" style={{ minHeight: 0, background: "var(--mp-scrim)" }} onMouseDown={(e) => e.target === e.currentTarget && !busy && close()}>
             <form className="mp-dialog" onSubmit={submit} aria-label={TITLE[open]}>
-              <h2>{TITLE[open]}</h2>
+              <div className="mp-dlg-head">
+                {(() => {
+                  const { Icon, c, sub } = KIND_META[open];
+                  return (
+                    <>
+                      <span className="mp-dlg-ico" aria-hidden style={{ ["--rc" as string]: c }}>
+                        <Icon size={22} strokeWidth={2.2} />
+                      </span>
+                      <div>
+                        <h2>{TITLE[open]}</h2>
+                        <p>{sub}</p>
+                      </div>
+                    </>
+                  );
+                })()}
+              </div>
               {open === "leave" ? (
                 <>
                   <label>
@@ -162,9 +247,33 @@ export default function RequestButtons({ leaveOptions }: { leaveOptions: LeaveOp
                     <textarea name="reason" maxLength={500} placeholder="A line for your manager" />
                   </label>
                 </>
+              ) : open === "manual" ? (
+                <>
+                  <p className="mp-note">
+                    Missed a check-in or check-out (phone or network problem), or were checked out too early? Ask your admin to fix it. Only the last {MANUAL_DAYS_BACK} days. If that day already has a check-in, it is kept and only your check-out time is changed.
+                  </p>
+                  <label>
+                    Date
+                    <input name="date" type="date" min={istDaysAgo(MANUAL_DAYS_BACK)} max={today} defaultValue={today} required />
+                  </label>
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+                    <label>
+                      Check-in time
+                      <input name="checkIn" type="time" />
+                    </label>
+                    <label>
+                      Check-out time
+                      <input name="checkOut" type="time" required />
+                    </label>
+                  </div>
+                  <label>
+                    Reason
+                    <textarea name="reason" minLength={3} maxLength={500} required placeholder="What went wrong?" />
+                  </label>
+                </>
               ) : open === "overtime" ? (
                 <>
-                  <p style={{ margin: 0, color: "var(--mp-text2)", fontSize: 14 }}>
+                  <p className="mp-note">
                     Working past your shift today? Tell us when you expect to finish. You need to be checked in, and you&apos;ll get a reminder before that time.
                   </p>
                   <label>
@@ -178,19 +287,31 @@ export default function RequestButtons({ leaveOptions }: { leaveOptions: LeaveOp
                 </>
               ) : (
                 <>
-                  <p style={{ margin: 0, color: "var(--mp-text2)", fontSize: 14 }}>
+                  <p className="mp-note">
                     A short break today (a bank visit, an errand). Time outside your area during it isn&apos;t counted against you. You need to be checked in.
                   </p>
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
                     <label>
                       From
-                      <input name="from" type="time" required />
+                      <input name="from" type="time" value={permFrom} onChange={(e) => setPermFrom(e.target.value)} required />
                     </label>
                     <label>
                       To
-                      <input name="to" type="time" required />
+                      <input name="to" type="time" value={permTo} onChange={(e) => setPermTo(e.target.value)} required />
                     </label>
                   </div>
+                  <div className="mp-chips" role="group" aria-label="Quick durations">
+                    {[30, 60, 120].map((m) => (
+                      <button key={m} type="button" className="mp-chip" data-on={permFrom && permTo && minutesBetween(permFrom, permTo) === m ? "1" : undefined} onClick={() => permFrom && setPermTo(addMinutes(permFrom, m))}>
+                        {durationLabel(m)}
+                      </button>
+                    ))}
+                  </div>
+                  {permFrom && permTo && (
+                    <p className="mp-sum" data-bad={minutesBetween(permFrom, permTo) <= 0 ? "1" : undefined}>
+                      {minutesBetween(permFrom, permTo) > 0 ? `Pause for ${durationLabel(minutesBetween(permFrom, permTo))}` : "End time must be after the start time"}
+                    </p>
+                  )}
                 </>
               )}
               {error && (

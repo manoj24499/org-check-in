@@ -3,13 +3,16 @@
 import { useSyncedState } from "./useSyncedState";
 import { useState } from "react";
 import Link from "next/link";
-import { Bell, CalendarX, Hourglass, LifeBuoy, Loader2, MapPin, MapPinOff, Monitor, ScanEye, ShieldAlert, Smartphone, Trash2, Users, TriangleAlert } from "lucide-react";
+import { Bell, CalendarPlus, CalendarX, Hourglass, Moon, PencilLine, LifeBuoy, Loader2, MapPin, MapPinOff, Monitor, ScanEye, ShieldAlert, Smartphone, Trash2, Users, TriangleAlert } from "lucide-react";
 import { Avatar, BTN_PRIMARY, BTN_SECONDARY, CARD, EmptyState, Pill, type Tone } from "./admin/ui";
 import { refreshAdminCounts } from "./adminCountsEvent";
 import type { AdminNotification, NotificationKind } from "@/lib/adminNotifications";
 
 const KIND: Record<NotificationKind, { icon: typeof Bell; chip: string; tone: Tone; label: string }> = {
   PERMISSION_REQUEST: { icon: Hourglass, chip: "bg-amber-500/15 text-amber-600", tone: "amber", label: "Needs your decision" },
+  LEAVE_REQUEST: { icon: CalendarPlus, chip: "bg-amber-500/15 text-amber-600", tone: "amber", label: "Needs your decision" },
+  MANUAL_ENTRY_REQUEST: { icon: PencilLine, chip: "bg-amber-500/15 text-amber-600", tone: "amber", label: "Needs your decision" },
+  OVERTIME_NOTICE: { icon: Moon, chip: "bg-indigo-500/10 text-indigo-600", tone: "indigo", label: "Overtime" },
   OUTSIDE_AREA: { icon: MapPin, chip: "bg-amber-500/15 text-amber-600", tone: "amber", label: "Outside area" },
   TRACKING_STOPPED: { icon: MapPinOff, chip: "bg-red-500/10 text-red-600", tone: "red", label: "Tracking" },
   PHONE_STILL: { icon: MapPinOff, chip: "bg-amber-500/15 text-amber-600", tone: "amber", label: "Phone still" },
@@ -180,6 +183,11 @@ export default function NotificationsList({ initial }: { initial: AdminNotificat
                   {n.kind === "SUPPORT" && (
                     <Link href="/admin/support" className={BTN_SECONDARY}>
                       Open
+                    </Link>
+                  )}
+                  {n.href && (
+                    <Link href={n.href} className={n.dismissible ? BTN_SECONDARY : BTN_PRIMARY}>
+                      {n.dismissible ? "Open" : "Review"}
                     </Link>
                   )}
                   <button

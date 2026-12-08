@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { combineISTDateAndTime, istDateKey, parseDateOnlyKey, startOfISTDay } from "@/lib/istTime";
+import { combineISTDateAndTime, istDateKey, istTimeOfDay, parseDateOnlyKey, startOfISTDay } from "@/lib/istTime";
 import { computeLateness } from "@/lib/shiftTime";
 import { loadShiftAssignments, shiftForDate } from "@/lib/shiftAssignment";
 import { getSettings } from "@/lib/settings";
@@ -45,6 +45,90 @@ export function resolveManualEntryTimes(
 }
 
 export class ManualEntryConflictError extends Error {}
+
+/** "HH:mm" of an instant on the IST clock, the form the request times are given in. */
+export function istHHmm(d: Date): string {
+  const { hours, minutes } = istTimeOfDay(d);
+  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+}
+
+/**
+ * What an employee-day already holds. "none": nothing recorded, so a request adds the whole day. "open": a
+ * check-in with no check-out (forgot to check out), so a request adds the check-out. "closed": both exist, so a
+ * request corrects the check-out time (e.g. an automatic check-out that came too early). "orphan": a check-out
+ * with no check-in, which a request cannot repair.
+ */
+export type DayState =
+  | { kind: "none" }
+  | { kind: "open"; checkIn: { id: string; timestamp: Date } }
+  | { kind: "closed"; checkIn: { id: string; timestamp: Date }; checkOut: { id: string; timestamp: Date; method: string } }
+  | { kind: "orphan" };
+
+export async function loadDayState(userId: string, dateKey: string): Promise<DayState> {
+  const rows = await prisma.attendance.findMany({
+    where: { userId, dayKey: dateKey, type: { in: ["CHECK_IN", "CHECK_OUT"] } },
+    select: { id: true, type: true, timestamp: true, method: true },
+  });
+  const checkIn = rows.find((r) => r.type === "CHECK_IN");
+  const checkOut = rows.find((r) => r.type === "CHECK_OUT");
+  if (!checkIn && !checkOut) return { kind: "none" };
+  if (!checkIn) return { kind: "orphan" };
+  if (!checkOut) return { kind: "open", checkIn: { id: checkIn.id, timestamp: checkIn.timestamp } };
+  return {
+    kind: "closed",
+    checkIn: { id: checkIn.id, timestamp: checkIn.timestamp },
+    checkOut: { id: checkOut.id, timestamp: checkOut.timestamp, method: checkOut.method },
+  };
+}
+
+/**
+ * Approves a request for a day that already has attendance: adds the missing check-out ("open") or moves the
+ * existing one ("closed"), stamped MANUAL with the reason and the approver. Open pauses and work segments of the
+ * session are closed at that time, as a real check-out would.
+ */
+export async function fixDayCheckOut(params: {
+  userId: string;
+  organizationId: string;
+  state: Extract<DayState, { kind: "open" | "closed" }>;
+  dateKey: string;
+  checkOutAt: Date;
+  reason: string;
+  approvedByName: string;
+}) {
+  const { userId, organizationId, state, dateKey, checkOutAt, reason, approvedByName } = params;
+  if (checkOutAt <= state.checkIn.timestamp) {
+    throw new ManualEntryConflictError("The requested check-out is not after the check-in recorded for that day.");
+  }
+  const stamp = { method: "MANUAL" as const, manualReason: reason, manualApprovedByName: approvedByName };
+  const previous = state.kind === "closed" ? state.checkOut : null;
+  try {
+    await prisma.$transaction(async (tx) => {
+      if (state.kind === "closed") {
+        await tx.attendance.update({ where: { id: state.checkOut.id }, data: { ...stamp, timestamp: checkOutAt } });
+      } else {
+        await tx.attendance.create({ data: { userId, type: "CHECK_OUT", dayKey: dateKey, timestamp: checkOutAt, ...stamp } });
+      }
+      await tx.attendancePause.updateMany({ where: { attendanceId: state.checkIn.id, resumedAt: null }, data: { resumedAt: checkOutAt } });
+      await tx.workSegment.updateMany({ where: { attendanceId: state.checkIn.id, endedAt: null }, data: { endedAt: checkOutAt } });
+    });
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+      throw new ManualEntryConflictError("That day was just updated. Refresh and try again.");
+    }
+    throw err;
+  }
+  void logAttendanceEvent({
+    userId,
+    organizationId,
+    attendanceId: state.checkIn.id,
+    kind: "MANUAL_ENTRY",
+    actor: "ADMIN",
+    summary: previous
+      ? `Check-out corrected by ${approvedByName}: ${previous.timestamp.toISOString()} (${previous.method}) changed to ${checkOutAt.toISOString()}. Reason given: ${reason}`
+      : `Missing check-out added by ${approvedByName}: ${checkOutAt.toISOString()}. Reason given: ${reason}`,
+    detail: { approvedBy: approvedByName, reason, dateKey, checkOutAt: checkOutAt.toISOString(), previousCheckOutAt: previous?.timestamp.toISOString() ?? null },
+  });
+}
 
 /**
  * Creates the CHECK_IN and CHECK_OUT rows (method MANUAL) for one employee-day,

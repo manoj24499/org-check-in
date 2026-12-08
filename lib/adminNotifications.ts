@@ -13,6 +13,9 @@ import { PIN_ALERT_MIN, PIN_ALERT_WINDOW_MS } from "@/lib/pinFailures";
 
 export type NotificationKind =
   | "PERMISSION_REQUEST"
+  | "LEAVE_REQUEST"
+  | "MANUAL_ENTRY_REQUEST"
+  | "OVERTIME_NOTICE"
   | "OUTSIDE_AREA"
   | "TRACKING_STOPPED"
   | "PHONE_STILL"
@@ -37,9 +40,11 @@ export interface AdminNotification {
   /** False for requests that need a decision: they go away when approved or declined, not when deleted. */
   dismissible: boolean;
   permission?: { id: string; startTime: string; endTime: string };
+  /** Where the admin goes to act on it (the request pages). */
+  href?: string;
 }
 
-const KEY_PATTERN = /^(tracking|face|facesvc|outside|still|phone|browser|pin|leavecancel|meeting|support):[A-Za-z0-9:_.\-]{1,100}$/;
+const KEY_PATTERN = /^(tracking|face|facesvc|outside|still|phone|browser|pin|leavecancel|meeting|support|overtime):[A-Za-z0-9:_.\-]{1,100}$/;
 /** Only these keys can be dismissed through the API. */
 export function isDismissibleKey(key: string): boolean {
   return KEY_PATTERN.test(key);
@@ -120,7 +125,7 @@ export async function getAdminNotifications(
   const outsideMs = settings.outsideAlertMinutes * 60_000;
 
   const pinSince = new Date(now.getTime() - PIN_ALERT_WINDOW_MS);
-  const [dismissed, permissions, silent, missed, faceStatus, unavailableToday, outside, still, newPhones, meetings, supportTickets, webPinFails, cancelledLeaves, newBrowsers] = await Promise.all([
+  const [dismissed, permissions, silent, missed, faceStatus, unavailableToday, outside, still, newPhones, meetings, supportTickets, webPinFails, cancelledLeaves, newBrowsers, leaveRequests, manualRequests, overtimeNotices] = await Promise.all([
     options.includeDismissed ? Promise.resolve(new Set<string>()) : getDismissedKeys(organizationId),
     prisma.timedPermission.findMany({
       where: { approvalStatus: "PENDING", attendance: { user: { organizationId } } },
@@ -199,6 +204,26 @@ export async function getAdminNotifications(
       where: { organizationId, active: true, pendingBrowserId: { not: null }, pendingBrowserAt: { gte: new Date(now.getTime() - 14 * 24 * 3600 * 1000) } },
       select: { id: true, name: true, employeeCode: true, pendingBrowserLabel: true, pendingBrowserAt: true },
     }),
+    // Requests an employee sent from My Page or the app that wait for a decision.
+    prisma.timeOffRequest.findMany({
+      where: { status: "PENDING", markedByAdmin: false, user: { organizationId, active: true } },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+      select: { id: true, type: true, startDate: true, endDate: true, days: true, reason: true, createdAt: true, user: { select: { id: true, name: true, employeeCode: true } } },
+    }),
+    prisma.manualEntryRequest.findMany({
+      where: { status: "PENDING", user: { organizationId, active: true } },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+      select: { id: true, date: true, reason: true, createdAt: true, user: { select: { id: true, name: true, employeeCode: true } } },
+    }),
+    // Overtime is self-declared (nothing to approve): a heads-up that someone is working late.
+    prisma.overtimeRequest.findMany({
+      where: { createdAt: { gte: new Date(now.getTime() - 3 * 24 * 3600 * 1000) }, attendance: { user: { organizationId, active: true } } },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+      select: { id: true, estimatedEndAt: true, reason: true, createdAt: true, attendance: { select: { user: { select: { id: true, name: true, employeeCode: true } } } } },
+    }),
   ]);
 
   const out: AdminNotification[] = [];
@@ -217,6 +242,51 @@ export async function getAdminNotifications(
   }
 
   const timeIST = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true });
+  const shortDate = new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", day: "numeric", month: "short" });
+  const clip = (t: string) => (t.length > 160 ? `${t.slice(0, 160)}…` : t);
+
+  for (const r of leaveRequests) {
+    const range = r.days > 1 ? `${shortDate.format(r.startDate)} – ${shortDate.format(r.endDate)}` : shortDate.format(r.startDate);
+    out.push({
+      key: `leave:${r.id}`,
+      kind: "LEAVE_REQUEST",
+      title: "Leave request",
+      message: `${String(r.type).toLowerCase()} leave, ${range} (${r.days} ${r.days === 1 ? "day" : "days"}).${r.reason ? ` "${clip(r.reason)}"` : ""} Waiting for your decision.`,
+      occurredAt: r.createdAt.toISOString(),
+      employee: r.user,
+      dismissible: false,
+      href: "/admin/leave",
+    });
+  }
+
+  for (const r of manualRequests) {
+    out.push({
+      key: `manual:${r.id}`,
+      kind: "MANUAL_ENTRY_REQUEST",
+      title: "Manual entry request",
+      message: `Asked you to record or correct their attendance for ${r.date}. "${clip(r.reason)}" Nothing changes until you approve.`,
+      occurredAt: r.createdAt.toISOString(),
+      employee: r.user,
+      dismissible: false,
+      href: "/admin/manual-entries",
+    });
+  }
+
+  for (const o of overtimeNotices) {
+    const key = `overtime:${o.id}`;
+    if (dismissed.has(key)) continue;
+    out.push({
+      key,
+      kind: "OVERTIME_NOTICE",
+      title: "Working overtime",
+      message: `Expects to work until ${timeIST.format(o.estimatedEndAt)}. "${clip(o.reason)}" Nothing to approve.`,
+      occurredAt: o.createdAt.toISOString(),
+      employee: o.attendance.user,
+      dismissible: true,
+      href: "/admin/overtime",
+    });
+  }
+
   for (const p of outside) {
     const key = outsideKey(p.id);
     if (dismissed.has(key)) continue;
@@ -415,6 +485,6 @@ export async function getAdminNotifications(
     });
   }
 
-  const rank: Record<NotificationKind, number> = { PERMISSION_REQUEST: 0, PIN_FAILURES: 0.5, LEAVE_CANCELLED: 0.7, SUPPORT: 1, OUTSIDE_AREA: 2, TRACKING_STOPPED: 3, NEW_PHONE: 4, NEW_BROWSER: 4, PHONE_STILL: 5, MEETING: 6, FACE_SERVICE: 7, FACE_MISSED: 8 };
+  const rank: Record<NotificationKind, number> = { PERMISSION_REQUEST: 0, LEAVE_REQUEST: 0.1, MANUAL_ENTRY_REQUEST: 0.2, OVERTIME_NOTICE: 6.5, PIN_FAILURES: 0.5, LEAVE_CANCELLED: 0.7, SUPPORT: 1, OUTSIDE_AREA: 2, TRACKING_STOPPED: 3, NEW_PHONE: 4, NEW_BROWSER: 4, PHONE_STILL: 5, MEETING: 6, FACE_SERVICE: 7, FACE_MISSED: 8 };
   return out.sort((a, b) => rank[a.kind] - rank[b.kind] || b.occurredAt.localeCompare(a.occurredAt));
 }

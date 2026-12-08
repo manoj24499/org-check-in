@@ -3,18 +3,21 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/requireAdmin";
 import { sendPushNotification } from "@/lib/pushNotifications";
-import { createManualAttendance, ManualEntryConflictError, resolveManualEntryTimes } from "@/lib/manualEntry";
-import { istTimeOfDay } from "@/lib/istTime";
+import {
+  createManualAttendance,
+  fixDayCheckOut,
+  istHHmm,
+  loadDayState,
+  ManualEntryConflictError,
+  resolveManualEntryTimes,
+} from "@/lib/manualEntry";
 
 const bodySchema = z.object({
   decision: z.enum(["APPROVED", "REJECTED"]),
   note: z.string().trim().max(500).optional(),
 });
 
-const hhmm = (d: Date) => {
-  const { hours, minutes } = istTimeOfDay(d);
-  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
-};
+const hhmm = istHHmm;
 
 /** Approve (creates the MANUAL check-in/out rows) or decline a pending manual-entry request. Final once decided. */
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -44,13 +47,29 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     );
     if ("error" in times) return NextResponse.json({ error: times.error }, { status: 400 });
     try {
-      await createManualAttendance({
-        userId: request.userId,
-        organizationId: admin.organizationId,
-        times,
-        reason: request.reason,
-        approvedByName: reviewerName,
-      });
+      // Re-read the day now: it may have changed since the request (the employee checked out, an admin added it).
+      const state = await loadDayState(request.userId, times.dateKey);
+      if (state.kind === "none") {
+        await createManualAttendance({
+          userId: request.userId,
+          organizationId: admin.organizationId,
+          times,
+          reason: request.reason,
+          approvedByName: reviewerName,
+        });
+      } else if (state.kind === "open" || state.kind === "closed") {
+        await fixDayCheckOut({
+          userId: request.userId,
+          organizationId: admin.organizationId,
+          state,
+          dateKey: times.dateKey,
+          checkOutAt: times.checkOutAt,
+          reason: request.reason,
+          approvedByName: reviewerName,
+        });
+      } else {
+        return NextResponse.json({ error: "That day has a check-out but no check-in, so it can't be fixed from a request." }, { status: 409 });
+      }
     } catch (err) {
       if (err instanceof ManualEntryConflictError) return NextResponse.json({ error: err.message }, { status: 409 });
       throw err;
