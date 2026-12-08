@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { MapContainer, TileLayer, Marker, Circle, useMap, useMapEvents } from "react-leaflet";
+import { MapContainer, TileLayer, Marker, Circle, LayersControl, LayerGroup, useMap, useMapEvents } from "react-leaflet";
 import L, { type LeafletMouseEvent, type Marker as LeafletMarker } from "leaflet";
 import "leaflet/dist/leaflet.css";
 
@@ -55,10 +55,31 @@ export default function OfficeLocationMap({
       scrollWheelZoom
       style={{ height: "360px", width: "100%" }}
     >
-      <TileLayer
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-      />
+      {/* Street map by default; "Satellite + names" helps place the pin on the right building (same layers as the
+          live map in AllEmployeesMap.tsx). Used by the office location form and the WFH / Hybrid home pickers. */}
+      <LayersControl position="topright">
+        <LayersControl.BaseLayer checked name="Street map">
+          <TileLayer
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          />
+        </LayersControl.BaseLayer>
+        <LayersControl.BaseLayer name="Satellite + names">
+          <LayerGroup>
+            <TileLayer
+              attribution="Imagery &copy; Esri, Maxar, Earthstar Geographics"
+              url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+              maxNativeZoom={18}
+              maxZoom={19}
+            />
+            <TileLayer
+              url="https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"
+              maxNativeZoom={18}
+              maxZoom={19}
+            />
+          </LayerGroup>
+        </LayersControl.BaseLayer>
+      </LayersControl>
       <ClickToPlace onPick={onChange} />
       <RecenterOnChange latitude={latitude} longitude={longitude} />
       <Marker
