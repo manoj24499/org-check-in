@@ -1,4 +1,4 @@
-import { auth } from "@/lib/auth";
+import { employeeAuth as auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { requireMobileUser } from "@/lib/mobileAuth";
 

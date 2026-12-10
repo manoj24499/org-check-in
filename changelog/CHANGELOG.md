@@ -390,3 +390,16 @@ Both are My Page look-and-feel only: no API, database or check-in rule changed.
 - The **Retake** button and the top-left **"Camera Ready" / "Preparing Camera…"** label had a fixed white background,
   so in dark theme their (light) text was invisible. They now use the theme colours (`--mp-solid` / `--mp-side` with
   `--mp-text`): white with dark text in light theme, dark with light text in dark theme.
+
+## 2026-12-10
+
+- (uncommitted) — **Admin and employee web sign-ins no longer log each other out.** They shared one Auth.js cookie, so
+  signing in to My Page replaced the admin sign-in in the same browser and the other way round (My Page then sent
+  people to `/login/employee?expired=1`). My Page now has its own Auth.js instance and cookie
+  (`authjs.employee-session-token`); employee sign-in/out goes through server actions. Employees signed in before
+  this deploy must sign in once more; admin sessions are kept.
+- Files: `lib/auth.config.ts`, `lib/auth.ts`, `lib/employeeSession.ts` (new), `middleware.ts`,
+  `app/login/employee/page.tsx`, `components/TabSecurity.tsx`, `components/mypage/MyPageSidebar.tsx`,
+  `lib/webEmployee.ts`, `app/my-page/layout.tsx`, `app/my-page/page.tsx`, `app/api/my-page/change-pin/route.ts`,
+  `app/api/attendance/[id]/photo/route.ts`.
+- Docs: `DOCUMENTATION.md` § 8.

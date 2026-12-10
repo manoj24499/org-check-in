@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
+import { signInEmployee } from "@/lib/employeeSession";
 import AuthSplit, { EMPLOYEE_PANEL } from "@/components/AuthSplit";
 import { ErrorNote, PasswordField, SubmitButton, TextField } from "@/components/AuthFields";
 import { showSignInPreloader } from "@/lib/signInPreloader";
@@ -33,13 +33,12 @@ export default function EmployeeLoginPage() {
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
 
-  // My Page sends people here (?expired=1) when its sign-in stopped working while the page was open. The usual
-  // cause is the admin console being signed in in the same browser: admin and employee share one sign-in cookie.
+  // My Page sends people here (?expired=1) when its sign-in stopped working while the page was open: signed out in
+  // another tab, the account deactivated, or an admin approved a different browser. (Signing in to the admin console
+  // no longer does this: since the employee sign-in got its own cookie, the two live side by side.)
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("expired") === "1") {
-      setError(
-        "Your session ended. This happens when the admin console is signed in in this same browser (they share one sign-in). Sign in again, or use a separate browser or profile for admin.",
-      );
+      setError("Your session ended. Please sign in again.");
     }
   }, []);
 
@@ -49,15 +48,14 @@ export default function EmployeeLoginPage() {
     setError(null);
     const form = new FormData(e.currentTarget);
 
-    const res = await signIn("employee-login", {
-      organizationCode: form.get("organizationCode"),
-      employeeCode: form.get("employeeCode"),
-      pin: form.get("pin"),
+    const res = await signInEmployee({
+      organizationCode: String(form.get("organizationCode") ?? ""),
+      employeeCode: String(form.get("employeeCode") ?? ""),
+      pin: String(form.get("pin") ?? ""),
       browserId: getBrowserId() ?? "",
-      redirect: false,
-    });
+    }).catch(() => ({ ok: false as const, error: "Configuration", code: undefined }));
 
-    if (res?.error) {
+    if (!res.ok) {
       setLoading(false);
       setError(
         res.code === BROWSER_NOT_APPROVED_CODE

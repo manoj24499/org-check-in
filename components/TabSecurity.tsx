@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { signOut } from "next-auth/react";
+import { signOutEmployee } from "@/lib/employeeSession";
 
 /** A tab that lost its own marker (browser discarded it, new tab, restored session) is still trusted while this browser was signed in recently. */
 const TRUST_KEY = "tab_auth_at";
@@ -32,8 +33,13 @@ export default function TabSecurity() {
       }
       return;
     }
-    // Neither this tab nor this browser has signed in lately: clear the cookie and go to the sign-in page for this area.
-    signOut({ callbackUrl: window.location.pathname.startsWith("/admin") ? "/login/admin" : "/login/employee" });
+    // Neither this tab nor this browser has signed in lately: clear this area's cookie (admin and My Page each have
+    // their own, see lib/auth.config.ts) and go to its sign-in page.
+    if (window.location.pathname.startsWith("/admin")) {
+      void signOut({ callbackUrl: "/login/admin" });
+    } else {
+      void signOutEmployee().finally(() => window.location.assign("/login/employee"));
+    }
   }, []);
 
   return null;

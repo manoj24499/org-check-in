@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { auth } from "@/lib/auth";
+import { employeeAuth as auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { hashPin, verifyPin, isPinTakenByAnotherEmployee, pinLookupHash, MIN_PIN_LENGTH } from "@/lib/credentials";
 import { isRateLimited } from "@/lib/rateLimit";

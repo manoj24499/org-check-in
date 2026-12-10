@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { getClientIp, isRateLimited, isPinGuessLimited } from "@/lib/rateLimit";
 import { recordPinFailure } from "@/lib/pinFailures";
 import { resolveOrgBySlug } from "@/lib/organization";
-import { authConfig } from "./auth.config";
+import { authConfig, employeeAuthConfig } from "./auth.config";
 import { normalizeEmail } from "@/lib/textFormat";
 import { BROWSER_NOT_APPROVED_CODE, browserLabel, checkBrowser, cleanBrowserId } from "@/lib/browserBinding";
 
@@ -35,6 +35,8 @@ async function checkLoginRateLimit(prefix: string, request: Request, identifier:
   return isRateLimited(`${prefix}:id:${identifier}`, 5 * 60_000, 10);
 }
 
+// Two Auth.js instances, one cookie each (see lib/auth.config.ts): `auth`/`signIn`/`signOut`/`handlers` are the admin
+// console's; `employeeAuth`/`employeeSignIn`/`employeeSignOut` are My Page's. Signing in to one never touches the other.
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
   providers: [
@@ -83,7 +85,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         };
       },
     }),
+  ],
+});
 
+export const {
+  auth: employeeAuth,
+  signIn: employeeSignIn,
+  signOut: employeeSignOut,
+} = NextAuth({
+  ...employeeAuthConfig,
+  providers: [
     // Employee: organization code + employee code + PIN (used for "My Page"
     // login, not the kiosk)
     Credentials({

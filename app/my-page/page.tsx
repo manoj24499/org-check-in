@@ -1,4 +1,4 @@
-import { auth } from "@/lib/auth";
+import { employeeAuth as auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import EmployeeCheckIn from "@/components/EmployeeCheckIn";
 import RequestButtons from "@/components/mypage/RequestButtons";

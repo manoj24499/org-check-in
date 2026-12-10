@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { auth, employeeAuth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
 export async function GET(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await auth();
-  if (!session) {
+  // Admin console and My Page have separate sign-ins (lib/auth.config.ts); a browser may hold both.
+  const [adminSession, employeeSession] = await Promise.all([auth(), employeeAuth()]);
+  if (!adminSession && !employeeSession) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -27,9 +28,9 @@ export async function GET(
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  const isOwnRecord = session.user.id === record.user.id;
+  const isOwnRecord = employeeSession?.user?.role === "EMPLOYEE" && employeeSession.user.id === record.user.id;
   const isSameOrgAdmin =
-    session.user.role === "ADMIN" && session.user.organizationId === record.user.organizationId;
+    adminSession?.user?.role === "ADMIN" && adminSession.user.organizationId === record.user.organizationId;
   if (!isOwnRecord && !isSameOrgAdmin) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }

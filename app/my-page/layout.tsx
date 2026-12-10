@@ -1,4 +1,4 @@
-import { auth } from "@/lib/auth";
+import { employeeAuth as auth } from "@/lib/auth";
 import Providers from "@/components/Providers";
 import TabSecurity from "@/components/TabSecurity";
 import MyPageSidebar from "@/components/mypage/MyPageSidebar";

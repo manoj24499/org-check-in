@@ -255,8 +255,8 @@ cleanup timing is not guaranteed.
 
 | Who | Mechanism | Where |
 |---|---|---|
-| **Admin (web)** | NextAuth Credentials `admin-login` (email + password, bcryptjs), JWT cookie | `lib/auth.ts`, `lib/auth.config.ts`, `lib/requireAdmin.ts` |
-| **Employee (web My Page)** | NextAuth Credentials `employee-login` (org code + employee code + PIN). The same session can also **check in/out from My Page without typing the PIN again** | `lib/auth.ts`, `lib/webEmployee.ts` (`requireWebEmployee`, `requireEmployee` = mobile bearer OR web session) |
+| **Admin (web)** | NextAuth Credentials `admin-login` (email + password, bcryptjs), JWT in the default cookie `authjs.session-token` (`__Secure-` on HTTPS). `auth()` / `signIn` / `signOut` / `handlers` from `lib/auth.ts`, served at `/api/auth` | `lib/auth.ts`, `lib/auth.config.ts` (`authConfig`), `lib/requireAdmin.ts` |
+| **Employee (web My Page)** | NextAuth Credentials `employee-login` (org code + employee code + PIN), a **second Auth.js instance** with its **own cookie `authjs.employee-session-token`** (since 10 Dec). `employeeAuth()` from `lib/auth.ts`; sign-in/out only through the server actions in `lib/employeeSession.ts` (`signInEmployee`, `signOutEmployee`), never `next-auth/react`. The same session can also **check in/out from My Page without typing the PIN again** | `lib/auth.ts`, `lib/auth.config.ts` (`employeeAuthConfig`), `lib/employeeSession.ts`, `lib/webEmployee.ts` (`requireWebEmployee`, `requireEmployee` = mobile bearer OR web session) |
 | **Paired kiosk PC** | `x-kiosk-device` header = long-lived device token from pairing (SHA-256 stored in `KioskDevice.tokenHash`) | `lib/kioskDevice.ts` (see § 10.8) |
 | **Employee (mobile app)** | Bearer JWT: access 15 min / refresh 30 days (rotating, `RefreshToken` table, `jti`), `tokenVersion` revocation | `lib/mobileAuth.ts` → `requireMobileUser(req)` |
 | **Check-in itself** | **PIN in body** of `/api/kiosk/scan` (kiosk and mobile) | `lib/credentials.ts` `verifyPin` |
@@ -265,7 +265,12 @@ cleanup timing is not guaranteed.
 | **Cron / loadtest** | `x-cron-secret` / `x-loadtest-secret` | routes |
 
 Important details:
-- `middleware.ts` (Node runtime) only protects **pages** `/admin/*` (ADMIN) and `/my-page/*` (EMPLOYEE). **API routes check auth themselves.**
+- `middleware.ts` (Node runtime) only protects **pages** `/admin/*` (ADMIN, admin cookie) and `/my-page/*` (EMPLOYEE, employee cookie). **API routes check auth themselves.**
+- **Admin and employee sign-ins are separate** (since 10 Dec): before, both used one cookie, so signing in to My Page
+  replaced the admin sign-in in that browser and vice versa (admin bounced to `/login/admin`, My Page to
+  `/login/employee?expired=1`). Each instance's `jwt` callback now drops a token of the other role, so a leftover
+  employee token in the admin cookie reads as signed out. Code that serves both (e.g. `/api/attendance/[id]/photo`)
+  reads both `auth()` and `employeeAuth()`.
 - Admin APIs return **401** for any auth failure (never 403); records from another org return **404**.
 - **Tab security** (`components/TabSecurity.tsx`, relaxed on 3 Dec in `084c9d5`): a tab without `sessionStorage.tab_auth`
   is still trusted if this browser had a signed-in tab in the last **12 hours** (localStorage **`tab_auth_at`**,

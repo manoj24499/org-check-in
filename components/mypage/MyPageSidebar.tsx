@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { signOut } from "next-auth/react";
+import { signOutEmployee } from "@/lib/employeeSession";
 import { CalendarDays, ChartPie, Clock, Home, LogOut } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import ChangePinButton from "@/components/ChangePinButton";
@@ -109,7 +109,7 @@ export default function MyPageSidebar({ name, initials, employeeCode }: { name: 
           <span className="side-heading">Account</span>
           <ChangePinButton variant="side" />
           <MyPageThemeToggle />
-          <button type="button" className="side-link" onClick={() => signOut({ callbackUrl: "/login/employee" })}>
+          <button type="button" className="side-link" onClick={() => void signOutEmployee().finally(() => window.location.assign("/login/employee"))}>
             <span className="ico ico-nudge">
               <LogOut size={19} strokeWidth={1.9} aria-hidden />
             </span>
