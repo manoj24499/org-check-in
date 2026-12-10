@@ -28,6 +28,11 @@ function formatTimeLabel(value: string) {
   return `${hour12}:${String(m).padStart(2, "0")} ${period}`;
 }
 
+/** "9:00 AM – 6:00 PM", shown next to each shift so admins can tell "Shift 1" from "Shift 2" without looking them up. */
+function shiftTimeRange(s: ShiftOption) {
+  return `${formatTimeLabel(s.startTime)} – ${formatTimeLabel(s.endTime)}`;
+}
+
 /**
  * Weekly shift schedule for one employee — replaces the single "assigned
  * shift" that used to live here. One dropdown per weekday lets an employee
@@ -110,10 +115,17 @@ export default function ShiftScheduleEditor({
               <option value={NO_SHIFT}>No shift</option>
               {shifts.map((s) => (
                 <option key={s.id} value={s.id}>
-                  {s.name || formatTimeLabel(s.startTime)}
+                  {s.name ? `${s.name} (${shiftTimeRange(s)})` : shiftTimeRange(s)}
                 </option>
               ))}
             </select>
+            {/* The closed dropdown is too narrow for the full label, so the chosen shift's hours sit under it. */}
+            {(() => {
+              const chosen = shifts.find((s) => s.id === selection[weekday]);
+              return chosen ? (
+                <p className="mt-1 text-[11px] text-secondary tabular-nums">{shiftTimeRange(chosen)}</p>
+              ) : null;
+            })()}
           </div>
         ))}
       </div>
