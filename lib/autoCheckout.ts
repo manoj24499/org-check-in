@@ -163,7 +163,7 @@ export async function runAutoCheckout(
     // Declared meetings: the employee is not checked out (or nagged to) while one is running at, or about to
     // start right after, the end of their shift.
     prisma.meeting.findMany({
-      where: { userId: { in: userIds }, endAt: { gte: since } },
+      where: { userId: { in: userIds }, endAt: { gte: since }, status: { not: "REJECTED" } },
       orderBy: { startAt: "asc" },
       select: { userId: true, startAt: true, endAt: true },
     }),

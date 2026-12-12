@@ -56,6 +56,9 @@ type Event = AttendanceRecord & { date: Date };
 
 export type CalendarSpecialDay = { kind: "holiday" | "leave"; label: string };
 
+/** An approved meeting whose time counts on `dayKey` (IST "YYYY-MM-DD", see lib/meetings.ts's workDayKey). */
+export type CalendarMeeting = { id: string; dayKey: string; title: string; startAt: string; endAt: string; creditMs: number };
+
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 function dateKey(d: Date) {
@@ -131,8 +134,11 @@ export default function AttendanceCalendar({
   layout = "stacked",
   editable = false,
   workMode,
+  meetings = [],
 }: {
   attendances: AttendanceRecord[];
+  /** Approved meetings: their time is added to the day they count on. */
+  meetings?: CalendarMeeting[];
   /** Keyed "YYYY-MM-DD" — see lib/timeOff.ts's getCalendarSpecialDays. A day
    * with no attendance record renders as a bare blank cell unless it has an
    * entry here, so an approved leave day or a public holiday reads as such
@@ -187,6 +193,14 @@ export default function AttendanceCalendar({
     return map;
   }, [events]);
 
+  const meetingsByDay = useMemo(() => {
+    const map = new Map<string, CalendarMeeting[]>();
+    for (const m of meetings) map.set(m.dayKey, [...(map.get(m.dayKey) ?? []), m]);
+    return map;
+  }, [meetings]);
+  const meetingHours = (key: string | null) =>
+    key ? (meetingsByDay.get(key) ?? []).reduce((sum, m) => sum + m.creditMs, 0) / (1000 * 60 * 60) : 0;
+
   const latest = events[events.length - 1]?.date ?? new Date();
   const [viewDate, setViewDate] = useState(
     () => new Date(latest.getFullYear(), latest.getMonth(), 1),
@@ -208,7 +222,9 @@ export default function AttendanceCalendar({
     let totalHours = 0;
     let incompleteDays = 0;
     for (let d = 1; d <= daysInMonth; d++) {
-      const list = byDay.get(dateKey(new Date(year, month, d)));
+      const key = dateKey(new Date(year, month, d));
+      const list = byDay.get(key);
+      totalHours += meetingHours(key);
       if (!list || list.length === 0) continue;
       daysPresent++;
       totalHours += hoursForDay(list);
@@ -225,6 +241,8 @@ export default function AttendanceCalendar({
 
   const selectedKey = selectedDay ? dateKey(new Date(year, month, selectedDay)) : null;
   const selectedList = selectedKey ? byDay.get(selectedKey) : undefined;
+  const selectedMeetings = selectedKey ? (meetingsByDay.get(selectedKey) ?? []) : [];
+  const selectedHours = hoursForDay(selectedList) + meetingHours(selectedKey);
   const selectedSpecial = selectedKey && !selectedList?.length ? specialDays[selectedKey] : undefined;
 
   function changeMonth(delta: number) {
@@ -423,15 +441,29 @@ export default function AttendanceCalendar({
                 },
               )}
             </p>
-            {hoursForDay(selectedList) > 0 && (
+            {selectedHours > 0 && (
               <span className="inline-flex items-center gap-1.5 text-xs font-medium text-primary bg-primary/10 border border-primary/20 rounded-full px-2.5 py-1">
                 <Clock className="w-3.5 h-3.5" />
-                {hoursForDay(selectedList).toFixed(2)} hrs
+                {selectedHours.toFixed(2)} hrs
               </span>
             )}
           </div>
 
-          {(!selectedList || selectedList.length === 0) &&
+          {selectedMeetings.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted">Approved meetings</p>
+              {selectedMeetings.map((m) => (
+                <div key={m.id} className="flex items-center justify-between gap-3 rounded-lg bg-white border border-border px-3 py-2 text-sm">
+                  <span className="min-w-0 truncate">
+                    {formatTimeOfDay(new Date(m.startAt))}–{formatTimeOfDay(new Date(m.endAt))} · {m.title}
+                  </span>
+                  <span className="shrink-0 font-semibold tabular-nums text-primary">+{formatMinutes(m.creditMs)}</span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {(!selectedList || selectedList.length === 0) && selectedMeetings.length === 0 &&
             (selectedSpecial ? (
               <p
                 className={`text-sm font-medium ${

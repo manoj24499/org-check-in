@@ -10,6 +10,7 @@ import MyPageTabs, { type DaySummary, type RequestItem } from "@/components/mypa
 import { computeSegmentSplit, computeWorkedMs } from "@/lib/attendanceHours";
 import { getCalendarSpecialDays, getLeaveBalances } from "@/lib/timeOff";
 import { istDateKey, istTimeOfDay } from "@/lib/istTime";
+import { loadMeetingCredits } from "@/lib/meetings";
 import { istGreeting } from "@/lib/greeting";
 import { formatPersonName } from "@/lib/textFormat";
 
@@ -65,7 +66,7 @@ export default async function MyPage() {
   const monthStartKey = `${todayKey.slice(0, 8)}01`;
   const monthStart = new Date(keyToDate(monthStartKey).getTime() - 5.5 * 3600_000);
 
-  const [records, me, specialDays, balances, leaveReqs, permissions, overtime, manual] = await Promise.all([
+  const [records, me, specialDays, balances, leaveReqs, permissions, overtime, manual, meetingCredits, meetingReqs] = await Promise.all([
     // Explicit `select`: the page never needs photo bytes, only `hasPhoto`.
     prisma.attendance.findMany({
       where: { userId },
@@ -102,6 +103,18 @@ export default async function MyPage() {
       [],
     ),
     safe("manual entries", prisma.manualEntryRequest.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 5 }), []),
+    // Approved meetings: their time is added to the worked hours of their work day (see lib/meetings.ts).
+    safe("meeting hours", loadMeetingCredits({ userId }), []),
+    safe(
+      "meetings",
+      prisma.meeting.findMany({
+        where: { userId },
+        orderBy: { createdAt: "desc" },
+        take: 5,
+        select: { id: true, title: true, startAt: true, endAt: true, status: true, createdAt: true },
+      }),
+      [],
+    ),
   ]);
 
   // Upcoming birthdays across the organization (day and month only; the year never leaves the database).
@@ -182,6 +195,12 @@ export default async function MyPage() {
     if (open.timestamp >= weekAgo) weeklyMs += ms;
   }
 
+  // Approved meetings add their time to their work day (see lib/meetings.ts), check-in or not.
+  for (const m of meetingCredits) {
+    hoursByDay.set(m.dayKey, (hoursByDay.get(m.dayKey) ?? 0) + m.creditMs / 3600_000);
+    if (m.startAt >= weekAgo) weeklyMs += m.creditMs;
+  }
+
   // Header label: the profile's work mode, except a FIELD employee who is checked in shows where the server has them
   // right now (the open work segment, switched automatically when they reach or leave the office).
   const liveSegment = me?.workMode === "FIELD" && open ? open.workSegments.find((s) => !s.endedAt) : undefined;
@@ -244,6 +263,22 @@ export default async function MyPage() {
     }
     day.sessions.push({ in: fmtTime(s.inRec.timestamp), out: s.outRec ? fmtTime(s.outRec.timestamp) : null, workedMs: worked });
   }
+
+  // ---- approved meetings: their time counts on their work day, check-in or not ----
+  for (const m of meetingCredits) {
+    if (m.creditMs <= 0) continue;
+    const day = (days[m.dayKey] ??= {
+      firstIn: null,
+      lastOut: null,
+      late: 0,
+      halfDay: false,
+      workedMs: 0, officeMs: 0, fieldMs: 0, homeMs: 0,
+      open: false,
+      sessions: [],
+    });
+    day.workedMs += m.creditMs;
+    (day.meetings ??= []).push({ title: m.title, time: `${fmtTime(m.startAt)}–${fmtTime(m.endAt)}`, creditMs: m.creditMs });
+  }
   const firstDayKey = chrono.length ? istDateKey(chrono[0]!.timestamp) : todayKey;
 
   // ---- requests ----
@@ -271,6 +306,12 @@ export default async function MyPage() {
       letter: "M", at: m.createdAt.getTime(), id: m.id, kind: "manual", canCancel: m.status === "PENDING",
       title: `Manual Entry · ${m.date}`,
       sub: m.reason.length > 60 ? `${m.reason.slice(0, 60)}…` : m.reason,
+      status: statusTone(m.status).label, tone: statusTone(m.status).tone,
+    })),
+    ...meetingReqs.map<Req>((m) => ({
+      letter: "MT", at: m.createdAt.getTime(), id: m.id, kind: "meeting", canCancel: m.status === "PENDING" || (m.status === "APPROVED" && m.endAt > now),
+      title: `Meeting · ${fmtDay(m.startAt)} ${fmtTime(m.startAt)}–${fmtTime(m.endAt)}`,
+      sub: m.title.length > 60 ? `${m.title.slice(0, 60)}…` : m.title,
       status: statusTone(m.status).label, tone: statusTone(m.status).tone,
     })),
   ].sort((a, b) => b.at - a.at).slice(0, 10);

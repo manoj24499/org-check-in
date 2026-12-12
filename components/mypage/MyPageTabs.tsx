@@ -12,7 +12,7 @@ const fmtTotal = (ms: number) => {
   const m = Math.max(0, Math.round(ms / 60_000));
   return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`;
 };
-export type RequestKind = "leave" | "permission" | "overtime" | "manual";
+export type RequestKind = "leave" | "permission" | "overtime" | "manual" | "meeting";
 export type RequestItem = {
   id: string;
   kind: RequestKind;
@@ -30,6 +30,7 @@ const KIND_STYLE: Record<RequestKind, { bg: string; fg: string; label: string }>
   permission: { bg: "linear-gradient(135deg, #7c8cf0, #5b6bd6)", fg: "#fff", label: "Permission" },
   overtime: { bg: "linear-gradient(135deg, #4fc08d, #2e7d5b)", fg: "#fff", label: "Overtime" },
   manual: { bg: "linear-gradient(135deg, #b583e6, #8a4fc4)", fg: "#fff", label: "Manual entry" },
+  meeting: { bg: "linear-gradient(135deg, #3ea6c4, #1f7a99)", fg: "#fff", label: "Meeting" },
 };
 const TILE_NAME: Partial<Record<Tone, string>> = { wait: "Pending", ok: "Approved", bad: "Declined" };
 
@@ -38,6 +39,7 @@ const CANCEL_PATH: Record<RequestKind, string> = {
   permission: "timed-permission",
   overtime: "overtime",
   manual: "manual-entry-requests",
+  meeting: "meetings",
 };
 
 /** Everything the calendar's day panel shows for one worked day (times already in IST, "HH:MM"). */
@@ -53,6 +55,8 @@ export type DaySummary = {
   /** Still checked in. */
   open: boolean;
   sessions: { in: string; out: string | null; workedMs: number }[];
+  /** Approved meetings counted on this day (already included in workedMs). A day can have meetings and no check-in. */
+  meetings?: { title: string; time: string; creditMs: number }[];
 };
 export type SpecialDay = { kind: "holiday" | "leave"; label: string };
 
@@ -112,7 +116,7 @@ function buildCells(ym: string, d: TabsData) {
     if (rec) counts[rec.late > 0 ? "late" : "present"]++;
     else if (special?.kind === "leave") counts.leave++;
     // Just the start time, so it fits a narrow cell; the full range is in Day Details.
-    const span = rec ? `${rec.firstIn}` : "";
+    const span = rec ? (rec.firstIn ?? "Meeting") : "";
     const n = String(day);
     let cell: CalCell;
     if (key === d.todayKey) cell = { n, tag: rec ? span : "Today", kind: "today" };
@@ -355,7 +359,8 @@ function DayDetail({ dayKey, data }: { dayKey: string; data: TabsData }) {
   const future = dayKey > data.todayKey;
 
   let badge: { text: string; tone: Tone };
-  if (rec) badge = rec.halfDay ? { text: "Half Day", tone: "bad" } : rec.late > 0 ? { text: `Late ${rec.late}m`, tone: "wait" } : { text: "On Time", tone: "ok" };
+  if (rec && !rec.firstIn) badge = { text: "Meeting", tone: "info" };
+  else if (rec) badge = rec.halfDay ? { text: "Half Day", tone: "bad" } : rec.late > 0 ? { text: `Late ${rec.late}m`, tone: "wait" } : { text: "On Time", tone: "ok" };
   else if (special?.kind === "leave") badge = { text: `${special.label} Leave`, tone: "info" };
   else if (special?.kind === "holiday") badge = { text: "Holiday", tone: "info" };
   else if (dowMon(dayKey) >= 5) badge = { text: "Weekend", tone: "plain" };
@@ -410,11 +415,13 @@ function DayDetail({ dayKey, data }: { dayKey: string; data: TabsData }) {
               </div>
             ))}
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", borderRadius: 14, background: rec.late > 0 ? "var(--mp-warning-muted)" : "var(--mp-success-muted)" }}>
-            <span aria-hidden style={{ fontSize: 16 }}>{rec.late > 0 ? "⏰" : "✅"}</span>
-            <span style={{ flexGrow: 1, fontSize: 14 }}>{rec.late > 0 ? "Arrived late" : "Arrived on time"}</span>
-            <span style={{ fontWeight: 700, color: rec.late > 0 ? "var(--mp-warn-text)" : "var(--mp-success)" }}>{rec.late > 0 ? `${rec.late} min` : "On Time"}</span>
-          </div>
+          {rec.firstIn && (
+            <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", borderRadius: 14, background: rec.late > 0 ? "var(--mp-warning-muted)" : "var(--mp-success-muted)" }}>
+              <span aria-hidden style={{ fontSize: 16 }}>{rec.late > 0 ? "⏰" : "✅"}</span>
+              <span style={{ flexGrow: 1, fontSize: 14 }}>{rec.late > 0 ? "Arrived late" : "Arrived on time"}</span>
+              <span style={{ fontWeight: 700, color: rec.late > 0 ? "var(--mp-warn-text)" : "var(--mp-success)" }}>{rec.late > 0 ? `${rec.late} min` : "On Time"}</span>
+            </div>
+          )}
 
           {split.length > 0 && (
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -441,6 +448,18 @@ function DayDetail({ dayKey, data }: { dayKey: string; data: TabsData }) {
                 <div key={i} style={{ display: "flex", justifyContent: "space-between", gap: 8, fontVariantNumeric: "tabular-nums" }}>
                   <span>{s.in} → {s.out ?? "In Progress"}</span>
                   <span style={{ fontWeight: 600 }}>{fmtTotal(s.workedMs)}</span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {rec.meetings && rec.meetings.length > 0 && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              <span className="label">Approved Meetings</span>
+              {rec.meetings.map((m, i) => (
+                <div key={i} style={{ display: "flex", justifyContent: "space-between", gap: 8, fontVariantNumeric: "tabular-nums" }}>
+                  <span style={{ minWidth: 0 }}>{m.time} · {m.title}</span>
+                  <span style={{ fontWeight: 600, flexShrink: 0 }}>+{fmtTotal(m.creditMs)}</span>
                 </div>
               ))}
             </div>

@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { startOfISTDay } from "@/lib/istTime";
 import { loadShiftAssignments, shiftForDate, isOvernightShift } from "@/lib/shiftAssignment";
 import { combineDateAndShiftEndTime } from "@/lib/shiftTime";
+import { istHour, WORK_DAY_ROLLOVER_HOUR } from "@/lib/meetings";
 
 export interface ActiveCheckIn {
   id: string;
@@ -25,11 +26,11 @@ export interface ActiveCheckIn {
  * extends the lookup back to yesterday when (a) there's no check-in yet
  * today, (b) yesterday's check-in has no CHECK_OUT after it, and (c)
  * yesterday's own assigned shift (for whichever weekday it fell on) was
- * itself overnight — every same-day shift, the overwhelming majority, never
- * hits any of this and behaves exactly as before.
+ * itself overnight, or it is still before 6:00 AM IST (WORK_DAY_ROLLOVER_HOUR): work up to 6 AM belongs to
+ * the previous day, so a day-shift employee doing overtime past midnight can still check out at 1 AM.
  */
-export async function findActiveCheckIn(userId: string): Promise<ActiveCheckIn | null> {
-  const today = startOfISTDay();
+export async function findActiveCheckIn(userId: string, now: Date = new Date()): Promise<ActiveCheckIn | null> {
+  const today = startOfISTDay(now);
 
   const todaysCheckIn = await prisma.attendance.findFirst({
     where: { userId, type: "CHECK_IN", timestamp: { gte: today } },
@@ -57,6 +58,8 @@ export async function findActiveCheckIn(userId: string): Promise<ActiveCheckIn |
     select: { id: true },
   });
   if (laterCheckOut) return null;
+
+  if (istHour(now) < WORK_DAY_ROLLOVER_HOUR) return yesterdaysCheckIn;
 
   const shiftMap = await loadShiftAssignments(userId);
   const shiftThatDay = shiftForDate(shiftMap, yesterdaysCheckIn.timestamp);

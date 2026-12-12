@@ -166,9 +166,9 @@ export async function getAdminNotifications(
       where: { organizationId, active: true, pendingDeviceId: { not: null }, pendingDeviceAt: { gte: new Date(now.getTime() - 14 * 24 * 3600 * 1000) } },
       select: { id: true, name: true, employeeCode: true, pendingDeviceLabel: true, pendingDeviceAt: true },
     }),
-    // Meetings employees declared outside their shift. Nothing to approve: this is the "heads up".
+    // Meetings employees added outside their shift, still waiting for approval on /admin/meetings.
     prisma.meeting.findMany({
-      where: { createdAt: { gte: new Date(now.getTime() - 3 * 24 * 3600 * 1000) }, endAt: { gte: now }, user: { organizationId, active: true } },
+      where: { status: "PENDING", createdAt: { gte: new Date(now.getTime() - 14 * 24 * 3600 * 1000) }, user: { organizationId, active: true } },
       orderBy: { createdAt: "desc" },
       take: 100,
       select: { id: true, title: true, startAt: true, endAt: true, createdAt: true, user: { select: { id: true, name: true, employeeCode: true } } },
@@ -372,8 +372,8 @@ export async function getAdminNotifications(
     out.push({
       key,
       kind: "MEETING",
-      title: "Meeting outside shift hours",
-      message: `“${m.title}”, ${dayTime.format(m.startAt)} to ${timeIST.format(m.endAt)}. Logged by the employee; nothing to approve. They won't be reminded or checked out automatically while it runs.`,
+      title: "Meeting waiting for approval",
+      message: `“${m.title}”, ${dayTime.format(m.startAt)} to ${timeIST.format(m.endAt)}. Approve it on the Meetings page to add its time to their worked hours.`,
       occurredAt: m.createdAt.toISOString(),
       employee: m.user,
       dismissible: true,

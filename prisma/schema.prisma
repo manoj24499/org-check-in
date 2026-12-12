@@ -1053,11 +1053,12 @@ model PushToken {
   @@index([userId])
 }
 
-// A meeting the employee declares ahead of time that falls outside their shift (before it starts or after it
-// ends). Self-declared, so it takes effect at once with no approval; the admin is only notified (see
-// lib/adminNotifications.ts and /admin/meetings). While one is running the employee is not nagged to check
-// out and is not auto-checked-out (lib/meetings.ts's extendForMeetings). Meetings inside shift hours are
-// refused by the API: nothing needs declaring for those.
+// A meeting the employee declares that falls outside their shift (before it starts or after it ends). They
+// need not be checked in. While one is running the employee is not nagged to check out and is not
+// auto-checked-out (lib/meetings.ts's extendForMeetings), whatever its status. Once an admin APPROVES it on
+// /admin/meetings, its time counts as worked hours on its work day: the IST date of startAt, except a meeting
+// starting before 6:00 AM counts on the day before (lib/meetings.ts's workDayKey). Time already inside a
+// check-in session is not counted twice. Meetings inside shift hours are refused by the API.
 model Meeting {
   id        String   @id @default(cuid())
   userId    String
@@ -1067,8 +1068,18 @@ model Meeting {
   endAt     DateTime
   createdAt DateTime @default(now())
 
+  status         MeetingStatus @default(PENDING)
+  reviewedAt     DateTime?
+  reviewedByName String?
+
   @@index([userId, startAt])
   @@index([startAt])
+}
+
+enum MeetingStatus {
+  PENDING
+  APPROVED
+  REJECTED
 }
 
 // One row per live-location ping sent from an employee's kiosk tab while

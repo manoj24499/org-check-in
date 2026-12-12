@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { CalendarPlus, Check, Hourglass, Loader2, Moon, PencilLine } from "lucide-react";
+import { CalendarPlus, Check, Hourglass, Loader2, Moon, PencilLine, Users } from "lucide-react";
 
 type LeaveOption = { type: "CASUAL" | "SICK" | "EARNED"; label: string; remaining: number };
 
@@ -12,7 +12,9 @@ function istToday(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
 }
 
-const TITLE = { leave: "Request Leave", permission: "Request Permission", overtime: "Request Overtime", manual: "Request Manual Entry" } as const;
+const TITLE = { leave: "Request Leave", permission: "Request Permission", overtime: "Request Overtime", meeting: "Add Meeting", manual: "Request Manual Entry" } as const;
+
+type Kind = keyof typeof TITLE;
 
 /** How far back a manual entry may reach (MANUAL_ENTRY_MAX_DAYS_BACK in lib/manualEntry.ts). */
 const MANUAL_DAYS_BACK = 7;
@@ -21,6 +23,7 @@ const KIND_META = {
   leave: { Icon: CalendarPlus, c: "#ef6c00", sub: "Ask for days off. Your admin decides." },
   permission: { Icon: Hourglass, c: "#5b6bd6", sub: "A short break while you are checked in." },
   overtime: { Icon: Moon, c: "#2e7d5b", sub: "Let your admin know you are working late." },
+  meeting: { Icon: Users, c: "#1f7a99", sub: "A meeting before or after your shift. Counts as worked hours once approved." },
   manual: { Icon: PencilLine, c: "#8a4fc4", sub: "Fix a day the device missed. Your admin decides." },
 } as const;
 
@@ -46,13 +49,45 @@ function durationLabel(mins: number): string {
   return mins % 60 === 0 ? `${mins / 60} h` : `${Math.floor(mins / 60)} h ${mins % 60} min`;
 }
 
+/**
+ * When overtime picked as "HH:mm" ends: today in IST, or tomorrow if that time has already passed today. Overtime
+ * often runs past midnight (a 9:30–6:30 shift worked until 2 AM), and a finish time earlier than now can only mean
+ * the next morning.
+ */
+function overtimeEnd(hhmm: string): { at: Date; nextDay: boolean } {
+  const today = new Date(`${istToday()}T${hhmm}:00+05:30`);
+  if (today.getTime() > Date.now()) return { at: today, nextDay: false };
+  return { at: new Date(today.getTime() + 86_400_000), nextDay: true };
+}
+
+/**
+ * A meeting picked as a work date + "HH:mm" times, in IST. Work up to 6:00 AM belongs to the day before, so a
+ * start time before 06:00 means the night after the picked date (pick 11 Dec, 3:00 AM = 12 Dec 3:00 AM, counted
+ * on 11 Dec). An end time at or before the start means the day after the start.
+ */
+function meetingSpan(date: string, from: string, to: string): { startAt: Date; endAt: Date } {
+  const shift = from < "06:00" ? 86_400_000 : 0;
+  const startAt = new Date(new Date(`${date}T${from}:00+05:30`).getTime() + shift);
+  let endAt = new Date(new Date(`${date}T${to}:00+05:30`).getTime() + shift);
+  if (endAt.getTime() <= startAt.getTime()) endAt = new Date(endAt.getTime() + 86_400_000);
+  return { startAt, endAt };
+}
+
+/** "2026-12-11" → "Fri, 11 Dec". */
+function fmtDateKey(key: string): string {
+  return new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(new Date(`${key}T00:00:00Z`));
+}
+
+const fmtIstDayTime = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+const fmtIstTime = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" });
+
 function istDaysAgo(n: number): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date(Date.now() - n * 86_400_000));
 }
 
 export default function RequestButtons({ leaveOptions }: { leaveOptions: LeaveOption[] }) {
   const router = useRouter();
-  const [open, setOpen] = useState<null | "leave" | "permission" | "overtime" | "manual">(null);
+  const [open, setOpen] = useState<null | Kind>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // The success card shown after a request went through: what was sent and what happens next.
@@ -64,8 +99,14 @@ export default function RequestButtons({ leaveOptions }: { leaveOptions: LeaveOp
   // The permission window is controlled so the quick-pick chips and the duration summary can follow it.
   const [permFrom, setPermFrom] = useState("");
   const [permTo, setPermTo] = useState("");
+  // The overtime finish time is controlled so the dialog can say when it falls on the next day.
+  const [otUntil, setOtUntil] = useState("");
+  // The meeting's day and times are controlled so the dialog can show exactly which day and hours were understood.
+  const [mtDate, setMtDate] = useState("");
+  const [mtFrom, setMtFrom] = useState("");
+  const [mtTo, setMtTo] = useState("");
 
-  function openDialog(kind: "leave" | "permission" | "overtime" | "manual") {
+  function openDialog(kind: Kind) {
     const day = istToday();
     setStartDate(day);
     setEndDate(day);
@@ -73,6 +114,12 @@ export default function RequestButtons({ leaveOptions }: { leaveOptions: LeaveOp
       const now = istNowHHmm();
       setPermFrom(now);
       setPermTo(addMinutes(now, 30));
+    }
+    if (kind === "overtime") setOtUntil("");
+    if (kind === "meeting") {
+      setMtDate(day);
+      setMtFrom("");
+      setMtTo("");
     }
     setOpen(kind);
   }
@@ -125,8 +172,19 @@ export default function RequestButtons({ leaveOptions }: { leaveOptions: LeaveOp
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            estimatedEndAt: new Date(`${istToday()}T${String(f.get("until"))}:00+05:30`).toISOString(),
+            estimatedEndAt: overtimeEnd(String(f.get("until"))).at.toISOString(),
             reason: String(f.get("reason") ?? "").trim(),
+          }),
+        });
+      } else if (open === "meeting") {
+        const span = meetingSpan(String(f.get("mtDate")), String(f.get("mtFrom")), String(f.get("mtTo")));
+        res = await fetch("/api/mobile/me/meetings", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: String(f.get("title") ?? "").trim(),
+            startAt: span.startAt.toISOString(),
+            endAt: span.endAt.toISOString(),
           }),
         });
       } else {
@@ -153,7 +211,9 @@ export default function RequestButtons({ leaveOptions }: { leaveOptions: LeaveOp
             ? { title: "Manual entry request sent", message: "Your admin has been notified and will review it. You'll see the decision under Requests." }
             : open === "overtime"
               ? { title: "Overtime noted", message: "Your admin can see it. Check out when you finish and add a short work summary." }
-              : { title: "Permission request sent", message: "Your admin has been notified. Time outside your area isn't counted against you once it's approved." },
+              : open === "meeting"
+                ? { title: "Meeting sent for approval", message: "Once your admin approves it, its time is added to your worked hours on the date you picked. You'll see the decision under Requests." }
+                : { title: "Permission request sent", message: "Your admin has been notified. Time outside your area isn't counted against you once it's approved." },
       );
       close();
       router.refresh();
@@ -172,6 +232,7 @@ export default function RequestButtons({ leaveOptions }: { leaveOptions: LeaveOp
           { kind: "leave", label: "Leave", Icon: CalendarPlus, c: "#ef6c00" },
           { kind: "permission", label: "Permission", Icon: Hourglass, c: "#5b6bd6" },
           { kind: "overtime", label: "Overtime", Icon: Moon, c: "#2e7d5b" },
+          { kind: "meeting", label: "Meeting", Icon: Users, c: "#1f7a99" },
           { kind: "manual", label: "Manual entry", Icon: PencilLine, c: "#8a4fc4" },
         ] as const).map(({ kind, label, Icon, c }) => (
           <button key={kind} type="button" className="req-btn" aria-label={TITLE[kind]} title={TITLE[kind]} style={{ ["--rc" as string]: c }} onClick={() => openDialog(kind)}>
@@ -247,6 +308,39 @@ export default function RequestButtons({ leaveOptions }: { leaveOptions: LeaveOp
                     <textarea name="reason" maxLength={500} placeholder="A line for your manager" />
                   </label>
                 </>
+              ) : open === "meeting" ? (
+                <>
+                  <p className="mp-note">
+                    Only for meetings before or after your shift; you don&apos;t need to be checked in. Pick the work day the hours belong to: a time between 12:00 AM and 6:00 AM means that night, after midnight (for a 3:00 AM meeting after your 11 Dec shift, pick 11 Dec). Once your admin approves it, its time is added to that day&apos;s worked hours.
+                  </p>
+                  <label>
+                    Date
+                    <input name="mtDate" type="date" min={istDaysAgo(7)} value={mtDate} onChange={(e) => setMtDate(e.target.value)} required />
+                  </label>
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+                    <label>
+                      From
+                      <input name="mtFrom" type="time" value={mtFrom} onChange={(e) => setMtFrom(e.target.value)} required />
+                    </label>
+                    <label>
+                      To
+                      <input name="mtTo" type="time" value={mtTo} onChange={(e) => setMtTo(e.target.value)} required />
+                    </label>
+                  </div>
+                  <label>
+                    Reason
+                    <textarea name="title" maxLength={120} required placeholder="What is the meeting about?" />
+                  </label>
+                  {/^\d{4}-\d{2}-\d{2}$/.test(mtDate) && /^\d{2}:\d{2}$/.test(mtFrom) && /^\d{2}:\d{2}$/.test(mtTo) && (
+                    <p className="mp-note" aria-live="polite">
+                      {(() => {
+                        const span = meetingSpan(mtDate, mtFrom, mtTo);
+                        const sameDay = fmtIstDayTime.format(span.startAt).split(",")[0] === fmtIstDayTime.format(span.endAt).split(",")[0];
+                        return `${fmtIstDayTime.format(span.startAt)} – ${sameDay ? fmtIstTime.format(span.endAt) : fmtIstDayTime.format(span.endAt)} · counts on ${fmtDateKey(mtDate)}`;
+                      })()}
+                    </p>
+                  )}
+                </>
               ) : open === "manual" ? (
                 <>
                   <p className="mp-note">
@@ -275,11 +369,21 @@ export default function RequestButtons({ leaveOptions }: { leaveOptions: LeaveOp
                 <>
                   <p className="mp-note">
                     Working past your shift today? Tell us when you expect to finish. You need to be checked in, and you&apos;ll get a reminder before that time.
+                    A time earlier than now (for example 2:00 AM) means tomorrow morning.
                   </p>
                   <label>
-                    Expected finish (today)
-                    <input name="until" type="time" required />
+                    Expected finish
+                    <input name="until" type="time" value={otUntil} onChange={(e) => setOtUntil(e.target.value)} required />
                   </label>
+                  {/^\d{2}:\d{2}$/.test(otUntil) && (
+                    <p className="mp-note" aria-live="polite">
+                      {(() => {
+                        const end = overtimeEnd(otUntil);
+                        const when = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(end.at);
+                        return end.nextDay ? `Finishes tomorrow: ${when}` : `Finishes today: ${when}`;
+                      })()}
+                    </p>
+                  )}
                   <label>
                     Reason
                     <textarea name="reason" maxLength={300} required placeholder="What are you working on?" />

@@ -377,6 +377,10 @@ Logic: `lib/geofenceTarget.ts`, `lib/geofence.ts`, `lib/hybridSegments.ts`, `lib
 ### 10.4 Time & days
 - **Everything is IST (+5:30, fixed)** — `lib/istTime.ts`. `Attendance.dayKey` = IST `YYYY-MM-DD`, unique per (user, type, dayKey).
 - Shifts: `HH:mm` IST, per weekday (`ShiftAssignment`), overnight if end ≤ start (`lib/shiftTime.ts`, `lib/shiftAssignment.ts`, `lib/activeSession.ts`).
+- **6 AM rule** (since 12 Dec): work up to 6:00 AM IST belongs to the previous day. `findActiveCheckIn` keeps
+  yesterday's open check-in active until 6 AM for every shift (not only overnight ones), so overtime past midnight
+  can be checked out; a new CHECK_IN before 6 AM while it is still open gets 409. Hours count on the check-in's day.
+  Approved meetings starting before 6 AM count on the day before (`lib/meetings.ts` `workDayKey`).
 - Lateness: ≤ 0 min NONE, ≤ threshold (default 60) PERMISSION, more HALF_DAY.
 - Worked hours = span − pauses − transit (`lib/attendanceHours.ts`, mirrored in mobile app).
 
@@ -386,7 +390,7 @@ Logic: `lib/geofenceTarget.ts`, `lib/geofence.ts`, `lib/hybridSegments.ts`, `lib
 | Leave (`TimeOffRequest`) | mobile `me/leave-requests` | APPROVED blocks check-in; balances from `AppSettings` quotas |
 | Timed permission | mobile `me/timed-permission` | **Does nothing until admin APPROVES**; then pauses during the window |
 | Overtime | mobile `me/overtime`, and My Page "Request Overtime" (since 26 Nov) | **Takes effect immediately** (extends reminder/auto-checkout target); status is record-only |
-| Meeting | mobile `me/meetings` | Outside shift only; extends auto-checkout target; no approval |
+| Meeting | mobile `me/meetings`, **My Page "Meeting" button** (since 11 Dec, web session accepted) | Outside shift only, no check-in needed. **Admin approves on `/admin/meetings` (since 12 Dec)**; once APPROVED, its time (minus any part already inside a check-in session) is added to its work day = IST start date, or the day before if it starts before 6:00 AM (`lib/meetings.ts` `workDayKey`, `loadMeetingCredits`). Shown on My Page, the admin employee calendar and the CSV (`MEETING` rows). A meeting that is not declined extends the auto-checkout target only if it starts within 30 min (`MEETING_JOIN_GAP_MS`) of the shift/overtime end |
 | Manual entry | mobile `me/manual-entry-requests` (last 7 days) | APPROVED creates MANUAL attendance |
 | Support ticket | mobile `support` | Admin resolves → push |
 Admin decisions send a **push** to the employee.
@@ -660,7 +664,7 @@ check-out time + 60 s.
 | `me/face-enroll` | 5/min per user; body > 6 MB or photo > 4 MB → 413 |
 | `me/profile-photo` POST | 10/min per user, same 413 limits; responses `Cache-Control: private, no-store` |
 | `me/attendance/[id]/photo`, `field-visits/[id]/photo` | cached privately 3600 s; 403 someone else's photo, 404 missing |
-| `me/meetings` POST | max 12 h long, start ≤ 12 h in the past, ≤ 14 days ahead; 400 inside the shift; 409 overlaps another meeting |
+| `me/meetings` POST | max 12 h long, start ≤ 7 days in the past, ≤ 14 days ahead; 400 inside the shift; 409 overlaps another meeting that is not declined. Created PENDING. DELETE: while PENDING, or APPROVED and not finished. GET: last 7 days + ahead (50); `?days=N` (1-400) goes further back (500); APPROVED ones carry `creditMs` |
 | `me/overtime`, `me/timed-permission` POST | 409 not checked in; 409 a request is already active; 429 after 10 / 15 per hour (§ 10.13) |
 | `me/date-of-birth` POST | 401 `SESSION_CHANGED_MESSAGE`; 400 invalid date or age outside 14–100; 409 already saved; 429 after 10 / hour |
 | `me/leave-requests` POST | 409 already checked in on that day / overlapping request; 400 past date, all-holiday range, not enough balance; 429 after 10 / hour. GET is bearer-only; POST also accepts the web My Page session (same split for `timed-permission`) |
@@ -917,7 +921,7 @@ check-out stays on its check-in day). Shows segments (TRANSIT not counted), paus
 |---|---|---|---|
 | `CameraCapture.tsx` | Front camera → JPEG (q 0.7) | `getUserMedia` | **needs HTTPS or localhost**; "This device doesn't support camera access." / "Camera access is required…" |
 | `EmployeeCheckIn.tsx` | My Page check in / out / **Check in again** (resume) | `GET /api/kiosk/status`, `GET /api/kiosk/office-location`, `POST /api/kiosk/scan` (`mode:"session"`, no PIN) | geolocation high accuracy 10 s then rough fallback; sends `accuracy`; starts/stops browser tracking (`lib/locationTracker`); keeps a screen **Wake Lock** while working — tracking stops if the tab closes or phone locks. FIELD: auto-picks Office / Field before check-in and shows an Office / Field mode badge after (status polled every 30 s) — § 10.9 |
-| `mypage/RequestButtons.tsx` | Leave / permission / **overtime** (since 26 Nov) requests from My Page; rendered inside the check-in card | `POST /api/mobile/me/leave-requests`, `…/timed-permission`, `…/overtime` (web session accepted) | dates in IST; overtime = "Expected finish (today)" time + reason (≤ 300); success "Overtime noted. Check out when you finish and add a short work summary."; 429 after the hourly limit (§ 10.13) |
+| `mypage/RequestButtons.tsx` | Leave / permission / **overtime** (since 26 Nov) requests from My Page; rendered inside the check-in card | `POST /api/mobile/me/leave-requests`, `…/timed-permission`, `…/overtime` (web session accepted) | dates in IST; overtime = "Expected finish" time + reason (≤ 300); a time already past today counts as tomorrow (since 11 Dec, past-midnight overtime) and the dialog says "Finishes tomorrow: …"; success "Overtime noted. Check out when you finish and add a short work summary."; 429 after the hourly limit (§ 10.13) |
 | `mypage/LiveMap.tsx` | Live map on the check-in card (added 26 Nov): own position + accuracy circle, office circle for OFFICE / HYBRID / WFH-picked-office | browser `watchPosition` (high accuracy, 20 s timeout) **only while the map side is showing**; OSM tiles via react-leaflet | pill texts "Finding your location…", "Live location · accurate to N m", "Allow location for this site to see where you are.", "Can't find your location yet. Turn on location services.", "This browser can't share your location."; no fix and no office → map of India |
 | `EmployeeCheckIn.tsx` card flip | When a photo is needed the card turns from map to camera; buttons become "Take photo & check in / check out"; "Back to map" turns it back | – | camera only starts on the camera side |
 | `mypage/DobPrompt.tsx` | Blocking "When's your birthday?" popup (added 26 Nov) | `POST /api/mobile/me/date-of-birth` | no close button; errors shown in the popup ("Network error. Please try again." / server message / "Something went wrong (error N)…") |

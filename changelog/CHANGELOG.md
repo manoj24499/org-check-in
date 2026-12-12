@@ -403,3 +403,60 @@ Both are My Page look-and-feel only: no API, database or check-in rule changed.
   `lib/webEmployee.ts`, `app/my-page/layout.tsx`, `app/my-page/page.tsx`, `app/api/my-page/change-pin/route.ts`,
   `app/api/attendance/[id]/photo/route.ts`.
 - Docs: `DOCUMENTATION.md` § 8.
+
+## 2026-12-11
+
+- (uncommitted) — **Overtime past midnight from My Page.** The overtime dialog always put the finish time on today, so
+  picking 2:00 AM (after a 9:30–6:30 shift) was sent as 2 AM this morning and refused with "Estimated end time must be
+  in the future." A finish time that has already passed today now means tomorrow, and the dialog shows "Finishes
+  tomorrow: …" so the employee can see which day was understood. Server unchanged (it already stores an absolute time,
+  and the reminder and auto check-out use it as is).
+- Files: `components/mypage/RequestButtons.tsx`.
+- Docs: `DOCUMENTATION.md` (My Page components table).
+- (uncommitted) — **Meetings from My Page.** New "Meeting" request button (date, start time, end time, reason; an end time at or
+  before the start means the next day, and the dialog shows the exact day and hours). `me/meetings` GET/POST and
+  `me/meetings/[id]` DELETE now accept the web My Page sign-in (`requireEmployee`) as well as the phone app's.
+  Rules unchanged: outside shift only, ≤ 12 h, ≤ 14 days ahead, no overlaps; pushes back the automatic check-out only
+  when it starts within 30 min of the shift/overtime end.
+- Files: `components/mypage/RequestButtons.tsx`, `app/api/mobile/me/meetings/route.ts`,
+  `app/api/mobile/me/meetings/[id]/route.ts`.
+
+## 2026-12-12
+
+- (uncommitted) — **6 AM rule: work up to 6:00 AM counts on the previous day.**
+  - An open check-in from yesterday stays active until 6:00 AM for every shift, not only shifts that cross
+    midnight (`lib/activeSession.ts` `findActiveCheckIn`). A 9:30–6:30 employee doing overtime until 2 AM can
+    now check out at 1 AM, where before they got "Check in before you can check out."
+  - A new check-in before 6 AM while yesterday's session is still open is refused with "You're still checked
+    in from yesterday. Check out first." Before, the open session was closed at its shift end and the overtime
+    was lost.
+  - Hours were already counted on the check-in's day.
+- (uncommitted) — **Meetings need admin approval, then count as worked hours.**
+  - `Meeting.status` (PENDING / APPROVED / REJECTED), `reviewedAt` and `reviewedByName` added. Existing
+    meetings become PENDING.
+  - `/admin/meetings` has Approve / Decline (`PATCH /api/admin/meetings/[id]`, which pushes the result to the
+    employee). The admin bell shows meetings waiting for approval.
+  - An approved meeting's time is added to its work day: the IST start date, or the day before if it starts
+    before 6:00 AM (`lib/meetings.ts` `workDayKey`). No check-in is needed. Time already inside a check-in
+    session is not counted twice (`meetingCreditMs`, `loadMeetingCredits`).
+  - Shown in My Page (weekly bars, last-7-days hours, the calendar's Day Details "Approved Meetings"), in the
+    admin employee calendar, and in the attendance CSV as `MEETING` rows. Worked (min) is the added time;
+    Method says which day it counts on.
+  - My Page form: the date picked is the work day. A start time between 12 AM and 6 AM means that night, after
+    midnight. Meetings can be added up to 7 days back (was 12 hours).
+  - The employee can cancel a meeting while it is pending, or an approved one that has not finished. Declined
+    meetings no longer delay the automatic check-out or block overlaps.
+- `GET me/meetings`:
+  - takes an optional `?days=N` (1–400, up to 500 meetings) so the phone app's History can look further back
+  - each approved meeting now carries `creditMs`, the time it adds to its work day
+- Migration: `20261212000000_meeting_approval` (run `npx prisma migrate deploy`).
+- Files:
+  - `prisma/schema.prisma`, `lib/meetings.ts`, `lib/activeSession.ts`, `lib/autoCheckout.ts`,
+    `lib/adminNotifications.ts`
+  - `app/api/kiosk/scan/route.ts`, `app/api/mobile/me/meetings/route.ts`,
+    `app/api/mobile/me/meetings/[id]/route.ts`, `app/api/admin/meetings/[id]/route.ts` (new),
+    `app/api/admin/attendance/export/route.ts`
+  - `app/admin/meetings/page.tsx`, `components/admin/MeetingReviewButtons.tsx` (new),
+    `app/admin/employees/[id]/page.tsx`, `components/AttendanceCalendar.tsx`
+  - `app/my-page/page.tsx`, `components/mypage/MyPageTabs.tsx`, `components/mypage/RequestButtons.tsx`
+- Docs: `DOCUMENTATION.md` (attendance rules, meetings rows, API limits).

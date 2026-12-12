@@ -644,6 +644,17 @@ async function handlePost(req: NextRequest, ctx: AttemptContext) {
   // Sweep up any forgotten check-in from a previous day before doing
   // anything else — see autoCloseStaleCheckIns for why this can't wait.
   if (parsed.data.action === "CHECK_IN") {
+    // Before 6 AM, yesterday's open session is still running (work up to 6 AM counts on the previous day, see
+    // lib/activeSession.ts): don't sweep it closed at its shift end and start a new day on top of it.
+    if (!offline) {
+      const stillOpen = await findActiveCheckIn(user.id);
+      if (stillOpen && stillOpen.timestamp < startOfISTDay()) {
+        return NextResponse.json(
+          { error: "You're still checked in from yesterday. Check out first." },
+          { status: 409 },
+        );
+      }
+    }
     await autoCloseStaleCheckIns(user, shiftMap, startOfISTDay(eventTime));
   }
 

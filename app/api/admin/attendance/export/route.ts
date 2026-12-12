@@ -4,6 +4,7 @@ import { requireAdmin } from "@/lib/requireAdmin";
 import { buildCsv, csvField, CSV_EXPORT_ROW_CAP } from "@/lib/csv";
 import { parseDateOnlyKey, endOfISTDay } from "@/lib/istTime";
 import { computeSegmentSplit, computeWorkedMs } from "@/lib/attendanceHours";
+import { loadMeetingCredits } from "@/lib/meetings";
 
 export async function GET(req: NextRequest) {
   const admin = await requireAdmin();
@@ -104,6 +105,47 @@ export async function GET(req: NextRequest) {
     ].join(","),
       ],
   );
+
+  // Approved meetings get a row of their own (Event MEETING, Method = the day the time counts on). Worked
+  // (min) is only the part not already inside a check-in session, so adding up the column never counts twice.
+  const meetingCredits = await loadMeetingCredits({
+    organizationId: admin.organizationId,
+    from: from ? new Date(from.getTime() - 24 * 60 * 60 * 1000) : undefined,
+    // A meeting up to 6 AM the next morning still counts on `to`.
+    to: to ? new Date(endOfISTDay(to).getTime() + 6 * 60 * 60 * 1000) : undefined,
+  });
+  const meetingUsers = new Map(
+    (
+      await prisma.user.findMany({
+        where: { id: { in: [...new Set(meetingCredits.map((m) => m.userId))] } },
+        select: { id: true, employeeCode: true, name: true, email: true },
+      })
+    ).map((u) => [u.id, u]),
+  );
+  const fromKey = fromParam ?? null;
+  const toKey = toParam ?? null;
+  for (const m of meetingCredits) {
+    if ((fromKey && m.dayKey < fromKey) || (toKey && m.dayKey > toKey)) continue;
+    const u = meetingUsers.get(m.userId);
+    if (!u) continue;
+    rows.push(
+      [
+        u.employeeCode,
+        csvField(u.name),
+        u.email,
+        "MEETING",
+        `Counts on ${m.dayKey}`,
+        m.startAt.toISOString(),
+        "",
+        "",
+        String(Math.round(m.creditMs / 60_000)),
+        "",
+        "",
+        "",
+      ].join(","),
+    );
+  }
+
   const csv = buildCsv(header, rows);
 
   return new NextResponse(csv, {

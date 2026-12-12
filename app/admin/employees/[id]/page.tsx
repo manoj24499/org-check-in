@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getCalendarSpecialDays } from "@/lib/timeOff";
+import { loadMeetingCredits } from "@/lib/meetings";
 import EmployeeActions from "@/components/EmployeeActions";
 import AttendanceCalendar from "@/components/AttendanceCalendar";
 import ManualEntryButton from "@/components/ManualEntryButton";
@@ -78,7 +79,7 @@ export default async function EmployeeDetailPage({
 
   if (!employee || employee.role !== "EMPLOYEE") notFound();
 
-  const [specialDays, shiftAssignments, shifts] = await Promise.all([
+  const [specialDays, shiftAssignments, shifts, meetingCredits] = await Promise.all([
     getCalendarSpecialDays(employee.id, session.user.organizationId),
     prisma.shiftAssignment.findMany({
       where: { userId: employee.id },
@@ -89,7 +90,17 @@ export default async function EmployeeDetailPage({
       orderBy: { startTime: "asc" },
       select: { id: true, name: true, startTime: true, endTime: true },
     }),
+    // Approved meetings: their time is added to the calendar day they count on (see lib/meetings.ts).
+    loadMeetingCredits({ userId: employee.id }),
   ]);
+  const meetings = meetingCredits.map((m) => ({
+    id: m.id,
+    dayKey: m.dayKey,
+    title: m.title,
+    startAt: m.startAt.toISOString(),
+    endAt: m.endAt.toISOString(),
+    creditMs: m.creditMs,
+  }));
 
   const attendances = employee.attendances.map((r) => ({
     id: r.id,
@@ -264,7 +275,7 @@ export default async function EmployeeDetailPage({
             <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-slate-900">Attendance Calendar</h2>
             <ManualEntryButton employeeId={employee.id} employeeName={employee.name} />
           </div>
-          <AttendanceCalendar attendances={attendances} specialDays={specialDays} layout="split" editable workMode={employee.workMode} />
+          <AttendanceCalendar attendances={attendances} specialDays={specialDays} meetings={meetings} layout="split" editable workMode={employee.workMode} />
         </div>
       </div>
     </Page>
