@@ -886,7 +886,8 @@ All in `components/` (88 files as of 26 Nov). Paths below are relative to that f
 `AttendanceCalendar.tsx` (dashboard calendar tab, employee page). Groups by the day the **session started** (overnight
 check-out stays on its check-in day). Shows segments (TRANSIT not counted), pause reasons (geofence / permission /
 **break** from resume), face badges, offline flags, leave/holiday labels. With `editable`, admin edits times →
-`PATCH /api/admin/attendance/{id}`. Photos → `GET /api/attendance/{id}/photo`.
+`PATCH /api/admin/attendance/{id}` with `{ time: "HH:mm" }` (IST, placed on the record's `dayKey`; a check-out
+before 6:00 AM that is not after the check-in is the next morning, the 6 AM rule). Photos → `GET /api/attendance/{id}/photo`.
 
 ### 15.6 Requests & notifications
 | Component | Page | API |

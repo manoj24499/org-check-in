@@ -22,6 +22,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { computeSegmentSplit, computeWorkedMs } from "@/lib/attendanceHours";
+import { istHHmmOrNull } from "@/lib/istTime";
 
 type AttendanceRecord = {
   id: string;
@@ -258,9 +259,7 @@ export default function AttendanceCalendar({
 
   function startEdit(e: Event) {
     setEditingId(e.id);
-    setEditValue(
-      `${String(e.date.getHours()).padStart(2, "0")}:${String(e.date.getMinutes()).padStart(2, "0")}`,
-    );
+    setEditValue(istHHmmOrNull(e.date) ?? "");
     setEditError(null);
   }
 
@@ -275,8 +274,6 @@ export default function AttendanceCalendar({
       setEditError("Enter a valid time.");
       return;
     }
-    const newTimestamp = new Date(e.date);
-    newTimestamp.setHours(Number(match[1]), Number(match[2]), 0, 0);
 
     setSavingEdit(true);
     setEditError(null);
@@ -284,7 +281,8 @@ export default function AttendanceCalendar({
       const res = await fetch(`/api/admin/attendance/${e.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ timestamp: newTimestamp.toISOString() }),
+        // The server places the time on the record's own work day; a check-out before 6 AM may be the next morning.
+        body: JSON.stringify({ time: editValue }),
       });
       const data = await res.json().catch(() => ({ error: "Unexpected server response." }));
       if (!res.ok) {

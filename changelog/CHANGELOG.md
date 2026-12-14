@@ -478,3 +478,10 @@ Both are My Page look-and-feel only: no API, database or check-in rule changed.
   earlier than the check-in and before 6:00 AM is taken as the next morning, and the day stays the chosen
   date (the 6 AM rule). Files: `lib/manualEntry.ts`, `components/ManualEntryButton.tsx`,
   `components/mypage/RequestButtons.tsx`. No migration.
+- **Edit time past midnight.** On the admin employee calendar, editing a check-out to a time after
+  midnight (e.g. 1:00 AM for a 4:30 PM shift) was refused with "Only the time can be changed, not the day".
+  `PATCH /api/admin/attendance/[id]` now takes `{ time: "HH:mm" }` (IST) and places it on the record's own
+  work day (`dayKey`); a check-out before 6:00 AM that is not after the check-in is the next morning. The
+  pair is now looked up by `dayKey`, not by calendar date. The edit box also shows the IST time regardless
+  of the browser's timezone. Files: `app/api/admin/attendance/[id]/route.ts`, `components/AttendanceCalendar.tsx`,
+  `lib/istTime.ts` (new `istHHmmOrNull`).

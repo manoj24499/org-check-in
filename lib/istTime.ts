@@ -65,6 +65,13 @@ export function istTimeOfDay(instant: Date): { hours: number; minutes: number } 
   return { hours: shifted.getUTCHours(), minutes: shifted.getUTCMinutes() };
 }
 
+/** IST "HH:mm" of an instant, or null for an invalid date. */
+export function istHHmmOrNull(instant: Date): string | null {
+  if (Number.isNaN(instant.getTime())) return null;
+  const { hours, minutes } = istTimeOfDay(instant);
+  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+}
+
 const SHIFT_TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
 /** Combines an "HH:mm" wall-clock time — always interpreted as IST, since
