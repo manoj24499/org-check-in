@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
-import { Building2, Home, Info, Loader2, LogIn, LogOut, MapPin, RefreshCw, ShieldCheck } from "lucide-react";
+import { ArrowLeftRight, Building2, Car, Home, Info, Loader2, LogIn, LogOut, MapPin, RefreshCw, ShieldCheck } from "lucide-react";
 import CameraCapture, { type CameraCaptureHandle } from "./CameraCapture";
 import {
   getServerTrackingHealth,
@@ -46,7 +46,14 @@ type Status = {
   resumeUsed?: boolean;
   // The open work segment (FIELD and HYBRID only). For FIELD the server switches it between FIELD and OFFICE
   // from the location pings this tab sends while checked in (3 readings in a row inside / outside the office).
-  segment?: { mode: string | null; startedAt: string | null } | null;
+  segment?: {
+    mode: string | null;
+    startedAt: string | null;
+    // HYBRID, while travelling: where to, minutes so far, and whether the 45-minute window has run out.
+    heading?: "OFFICE" | "HOME" | null;
+    transitMinutes?: number | null;
+    transitExpired?: boolean;
+  } | null;
 };
 
 type Office = { name: string; latitude: number; longitude: number; radiusMeters: number } | null;
@@ -217,6 +224,35 @@ export default function EmployeeCheckIn({ employeeCode, firstName, requests, foo
   const mapOffice = office && (workMode === "OFFICE" || workMode === "HYBRID" || workMode === "FIELD" || (canPickPlace && today === "OFFICE")) ? office : null;
   // Field worker, checked in: where the server has them right now.
   const fieldNow = workMode === "FIELD" && isWorking ? (status?.segment?.mode === "OFFICE" ? "OFFICE" : "FIELD") : null;
+
+  // Hybrid, checked in: where the server has them (Office, Home, or travelling between the two).
+  const hybridNow = workMode === "HYBRID" && isWorking ? (status?.segment ?? null) : null;
+  const [switching, setSwitching] = useState(false);
+  const [switchError, setSwitchError] = useState<string | null>(null);
+  // Same calls as the phone app's switch (POST /api/mobile/me/work-segment, which accepts this page's sign-in):
+  // { mode: "TRANSIT", heading } = "Switch to Home / Office" (leaving now), { mode } = "I've arrived",
+  // { extend: true } = "Still travelling".
+  const switchSegment = async (body: { mode: "OFFICE" | "HOME" } | { mode: "TRANSIT"; heading: "OFFICE" | "HOME" } | { extend: true }) => {
+    setSwitching(true);
+    setSwitchError(null);
+    try {
+      const res = await fetch("/api/mobile/me/work-segment", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setSwitchError(data.error ?? `Couldn't switch (error ${res.status}). Please try again.`);
+      }
+      await loadStatus();
+      router.refresh();
+    } catch {
+      setSwitchError("Network error. Please try again.");
+    } finally {
+      setSwitching(false);
+    }
+  };
 
   // Field worker, not checked in yet: watch the location and pick Office inside the office area, Field outside it.
   // Stops once they choose by hand.
@@ -687,6 +723,65 @@ export default function EmployeeCheckIn({ employeeCode, firstName, requests, foo
             {fieldNow === "OFFICE" ? <Building2 size={16} /> : <MapPin size={16} />}
             {fieldNow === "OFFICE" ? "Office Mode" : "Field Mode"}
             <span className="sub" style={{ fontWeight: 400, fontSize: 12, marginLeft: "auto" }}>switches when you reach or leave the office</span>
+          </div>
+        )}
+
+        {hybridNow && (
+          <div role="group" aria-label="Where you are working" style={{ display: "flex", flexDirection: "column", gap: 8, padding: 12, borderRadius: 12, background: "var(--mp-muted)" }}>
+            <div role="status" style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, fontWeight: 600 }}>
+              {hybridNow.mode === "OFFICE" ? <Building2 size={16} /> : hybridNow.mode === "HOME" ? <Home size={16} /> : <Car size={16} />}
+              {hybridNow.mode === "OFFICE"
+                ? "Working at the Office"
+                : hybridNow.mode === "HOME"
+                  ? "Working from Home"
+                  : hybridNow.mode === "TRANSIT"
+                    ? `Travelling to ${hybridNow.heading === "OFFICE" ? "the Office" : "Home"}${hybridNow.transitMinutes != null ? ` · ${hybridNow.transitMinutes} min` : ""}`
+                    : "Working"}
+            </div>
+            {hybridNow.mode === "OFFICE" || hybridNow.mode === "HOME" ? (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  disabled={switching || busy}
+                  onClick={() => switchSegment({ mode: "TRANSIT", heading: hybridNow.mode === "OFFICE" ? "HOME" : "OFFICE" })}
+                >
+                  <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
+                    {switching ? <Loader2 size={16} className="animate-spin" /> : <ArrowLeftRight size={16} />}
+                    {hybridNow.mode === "OFFICE" ? "Switch to Home" : "Switch to Office"}
+                  </span>
+                </button>
+                <p className="sub" style={{ margin: 0, fontSize: 12 }}>
+                  Tap this just before you leave. Travel time isn&apos;t counted as work, and it switches to{" "}
+                  {hybridNow.mode === "OFFICE" ? "Home" : "Office"} by itself when you arrive (while this page is open), or tap &quot;I&apos;ve arrived&quot;.
+                </p>
+              </>
+            ) : hybridNow.mode === "TRANSIT" ? (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={switching || busy}
+                  onClick={() => switchSegment({ mode: hybridNow.heading === "OFFICE" ? "OFFICE" : "HOME" })}
+                >
+                  <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
+                    {switching ? <Loader2 size={16} className="animate-spin" /> : hybridNow.heading === "OFFICE" ? <Building2 size={16} /> : <Home size={16} />}
+                    {hybridNow.heading === "OFFICE" ? "I've arrived at the Office" : "I've arrived Home"}
+                  </span>
+                </button>
+                {hybridNow.transitExpired && (
+                  <button type="button" className="btn btn-outline" disabled={switching || busy} onClick={() => switchSegment({ extend: true })}>
+                    Still travelling
+                  </button>
+                )}
+                <p className="sub" style={{ margin: 0, fontSize: 12 }}>
+                  {hybridNow.transitExpired
+                    ? "You've been travelling a while. Tap \"I've arrived\" once you're there, or \"Still travelling\" for more time."
+                    : "Work time starts again once you arrive."}
+                </p>
+              </>
+            ) : null}
+            {switchError && <p style={{ margin: 0, fontSize: 13, color: "var(--mp-danger)" }}>{switchError}</p>}
           </div>
         )}
 

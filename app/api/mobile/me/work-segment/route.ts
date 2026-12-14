@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { requireMobileUser } from "@/lib/mobileAuth";
+import { requireEmployee } from "@/lib/webEmployee";
 import { findActiveCheckIn } from "@/lib/activeSession";
 import { findOpenSegment, serializeSegment, switchHybridSegment } from "@/lib/hybridSegments";
 
@@ -24,10 +24,10 @@ const bodySchema = z.union([
  * FIELD profiles switch between Field and Office; HYBRID profiles move
  * between Office, Transit and Home. OFFICE/WFH employees have no segment
  * timeline to switch. Hybrid-only modes are rejected for FIELD employees and
- * FIELD for hybrid ones.
+ * FIELD for hybrid ones. Accepts the phone app's sign-in and the web My Page sign-in (its Switch buttons).
  */
 export async function POST(req: NextRequest) {
-  const auth = await requireMobileUser(req);
+  const auth = await requireEmployee(req);
   if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const json = await req.json().catch(() => null);
@@ -126,7 +126,7 @@ export async function POST(req: NextRequest) {
  * All null/false when not checked in or there's no segment (OFFICE/WFH employees).
  */
 export async function GET(req: NextRequest) {
-  const auth = await requireMobileUser(req);
+  const auth = await requireEmployee(req);
   if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const checkIn = await findActiveCheckIn(auth.sub);

@@ -460,3 +460,13 @@ Both are My Page look-and-feel only: no API, database or check-in rule changed.
     `app/admin/employees/[id]/page.tsx`, `components/AttendanceCalendar.tsx`
   - `app/my-page/page.tsx`, `components/mypage/MyPageTabs.tsx`, `components/mypage/RequestButtons.tsx`
 - Docs: `DOCUMENTATION.md` (attendance rules, meetings rows, API limits).
+- (uncommitted) — **Hybrid "Switch" on My Page (web).**
+  - A checked-in HYBRID employee now has a box on the check-in card showing where they are: Working at the
+    Office, Working from Home, or Travelling to … (minutes so far).
+  - At the Office or Home: **Switch to Home / Switch to Office** (tap just before leaving; starts travel time,
+    which isn't counted as work).
+  - While travelling: **I've arrived**, and after 45 minutes **Still travelling**. Arrival is also detected
+    automatically from the page's location updates while it is open.
+  - `POST/GET /api/mobile/me/work-segment` now accepts the web My Page sign-in as well as the phone app's.
+- Files: `components/EmployeeCheckIn.tsx`, `app/api/mobile/me/work-segment/route.ts`.
+- Docs: `DOCUMENTATION.md` (§ API mobile routes, `/my-page` row).
