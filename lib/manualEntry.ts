@@ -5,6 +5,7 @@ import { computeLateness } from "@/lib/shiftTime";
 import { loadShiftAssignments, shiftForDate } from "@/lib/shiftAssignment";
 import { getSettings } from "@/lib/settings";
 import { logAttendanceEvent } from "@/lib/attendanceEvents";
+import { WORK_DAY_ROLLOVER_HOUR } from "@/lib/meetings";
 
 /** How far back a manual entry (or request for one) may reach — today and the previous 7 days. */
 export const MANUAL_ENTRY_MAX_DAYS_BACK = 7;
@@ -28,8 +29,15 @@ export function resolveManualEntryTimes(
   if (!HHMM.test(input.checkIn) || !HHMM.test(input.checkOut)) return { error: "Enter valid times." };
 
   const checkInAt = combineISTDateAndTime(day, input.checkIn)!;
-  const checkOutAt = combineISTDateAndTime(day, input.checkOut)!;
-  if (checkOutAt <= checkInAt) return { error: "Check-out must be after check-in." };
+  let checkOutAt = combineISTDateAndTime(day, input.checkOut)!;
+  // A check-out earlier than the check-in, before 6 AM, is the next morning (night shift or overtime past
+  // midnight). Under the 6 AM rule that work still belongs to the check-in's day, so dateKey stays as given.
+  if (checkOutAt <= checkInAt && Number(input.checkOut.slice(0, 2)) < WORK_DAY_ROLLOVER_HOUR) {
+    checkOutAt = new Date(checkOutAt.getTime() + 86_400_000);
+  }
+  if (checkOutAt <= checkInAt) {
+    return { error: "Check-out must be after check-in. A check-out after midnight must be before 6:00 AM." };
+  }
 
   if (opts.enforceWindow) {
     const now = new Date();

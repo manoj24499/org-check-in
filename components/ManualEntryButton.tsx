@@ -90,6 +90,9 @@ export default function ManualEntryButton({ employeeId, employeeName }: { employ
                 Check-out
                 <input type="time" required value={checkOut} onChange={(e) => setCheckOut(e.target.value)} className={`${FIELD} mt-1`} />
               </label>
+              <p className="col-span-2 -mt-1 text-[11px] text-slate-500">
+                A check-out earlier than the check-in, before 6:00 AM (e.g. 01:00 AM), means the next morning and counts on this date.
+              </p>
               <label className="col-span-2 text-xs font-medium text-slate-600">
                 Reason
                 <textarea

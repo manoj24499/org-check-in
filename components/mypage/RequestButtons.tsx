@@ -344,7 +344,7 @@ export default function RequestButtons({ leaveOptions }: { leaveOptions: LeaveOp
               ) : open === "manual" ? (
                 <>
                   <p className="mp-note">
-                    Missed a check-in or check-out (phone or network problem), or were checked out too early? Ask your admin to fix it. Only the last {MANUAL_DAYS_BACK} days. If that day already has a check-in, it is kept and only your check-out time is changed.
+                    Missed a check-in or check-out (phone or network problem), or were checked out too early? Ask your admin to fix it. Only the last {MANUAL_DAYS_BACK} days. If that day already has a check-in, it is kept and only your check-out time is changed. A check-out before 6:00 AM that is earlier than the check-in means the next morning.
                   </p>
                   <label>
                     Date

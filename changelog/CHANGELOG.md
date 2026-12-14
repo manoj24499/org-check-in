@@ -470,3 +470,11 @@ Both are My Page look-and-feel only: no API, database or check-in rule changed.
   - `POST/GET /api/mobile/me/work-segment` now accepts the web My Page sign-in as well as the phone app's.
 - Files: `components/EmployeeCheckIn.tsx`, `app/api/mobile/me/work-segment/route.ts`.
 - Docs: `DOCUMENTATION.md` (§ API mobile routes, `/my-page` row).
+
+## 2026-12-14
+
+- **Manual entries past midnight.** Admin "Add manual entry" and the employee's manual-entry request
+  rejected a night shift such as 4:30 PM → 1:00 AM with "Check-out must be after check-in". Now a check-out
+  earlier than the check-in and before 6:00 AM is taken as the next morning, and the day stays the chosen
+  date (the 6 AM rule). Files: `lib/manualEntry.ts`, `components/ManualEntryButton.tsx`,
+  `components/mypage/RequestButtons.tsx`. No migration.
