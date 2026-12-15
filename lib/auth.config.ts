@@ -33,16 +33,6 @@ function callbacksFor(role: Role): NextAuthConfig["callbacks"] {
       // A session of the other role in this cookie (left over from when both roles shared the admin cookie) is not a
       // sign-in for this area: drop it, so admin code never sees an employee session and vice versa.
       if (token.role !== role) return null;
-      // An employee's web sign-in stops working once an admin approves a different browser or resets the
-      // registered one (lib/browserBinding.ts). A lookup failure keeps the session, as for admins below.
-      if (token.role === "EMPLOYEE" && typeof token.id === "string" && typeof token.browserId === "string") {
-        try {
-          const { isEmployeeBrowserSessionStale } = await import("@/lib/browserBinding");
-          if (await isEmployeeBrowserSessionStale(token.id, token.browserId as string)) return null;
-        } catch (err) {
-          console.error("[auth] browser binding check failed:", err);
-        }
-      }
       // An admin's sign-in stops being valid once their password has been changed or reset after it. Returning
       // null makes Auth.js drop the session. A lookup failure keeps the session rather than signing everyone out.
       if (token.role === "ADMIN" && typeof token.id === "string") {

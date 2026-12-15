@@ -1,4 +1,4 @@
-import NextAuth, { CredentialsSignin } from "next-auth";
+import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { backfillPinLookupHash } from "@/lib/credentials";
@@ -8,13 +8,7 @@ import { recordPinFailure } from "@/lib/pinFailures";
 import { resolveOrgBySlug } from "@/lib/organization";
 import { authConfig, employeeAuthConfig } from "./auth.config";
 import { normalizeEmail } from "@/lib/textFormat";
-import { BROWSER_NOT_APPROVED_CODE, browserLabel, checkBrowser, cleanBrowserId } from "@/lib/browserBinding";
-
-// Thrown (rather than returning null) so the login page can tell "wrong PIN" apart from "right PIN, but this
-// isn't your registered browser" — signIn() hands this code back to the page.
-class BrowserNotApproved extends CredentialsSignin {
-  code = BROWSER_NOT_APPROVED_CODE;
-}
+import { browserLabel, checkBrowser, cleanBrowserId } from "@/lib/browserBinding";
 
 // Every other PIN/password-checking endpoint in the app (kiosk scan, mobile
 // login, PIN change) is throttled — this is the one actual web login form,
@@ -138,14 +132,14 @@ export const {
         }
         if (!user.pinLookupHash) backfillPinLookupHash(user.id, user.organizationId, pin);
 
-        // Only after the PIN is right, so a stranger guessing PINs can't raise "new browser" alerts.
+        // Only after the PIN is right, so a stranger guessing PINs can't raise "new browser" reminders.
         // Skipped on a development server (`next dev`, NODE_ENV is not "production"): localhost and the live site keep
         // separate browser ids, so testing on both against the same database would ask for approval on every switch.
         // Decided by NODE_ENV, not the Host header, so a live request can't switch it off. Such a sign-in carries no
         // browser id, so it also never claims the registration or signs the live browser out.
         const browserId = process.env.NODE_ENV === "production" ? cleanBrowserId(credentials?.browserId) : null;
-        const allowed = await checkBrowser(user, browserId, browserLabel(request.headers.get("user-agent")));
-        if (!allowed) throw new BrowserNotApproved();
+        // Records the browser (claiming a free slot, or reminding the admin about a third one); never blocks.
+        await checkBrowser(user, browserId, browserLabel(request.headers.get("user-agent")));
 
         return {
           id: user.id,

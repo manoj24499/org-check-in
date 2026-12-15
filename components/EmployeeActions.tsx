@@ -36,7 +36,7 @@ export default function EmployeeActions({
   faceVerificationEnabled: boolean;
   faceVerificationExempt: boolean;
   device: Binding;
-  browser: Binding;
+  browser: Binding & { bound2: boolean; bound2Label: string | null; bound2At: string | null };
 }) {
   const router = useRouter();
   const [loading, setLoading] = useState<string | null>(null);
@@ -272,40 +272,51 @@ export default function EmployeeActions({
         <div className="flex items-start gap-3">
           <Monitor className="w-4 h-4 mt-0.5 shrink-0 text-secondary" />
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-foreground">Registered browser</p>
+            <p className="text-sm font-medium text-foreground">Registered browsers</p>
             <p className="text-xs text-secondary mt-0.5">
-              {browser.bound
-                ? `${browser.boundLabel ?? "Unknown browser"}${browser.boundAt ? ` · since ${new Date(browser.boundAt).toLocaleDateString("en-IN", { dateStyle: "medium" })}` : ""}. Only this browser can sign in to the web portal.`
+              {browser.bound || browser.bound2
+                ? "Up to two browsers can sign in to the web portal. A third browser can still sign in, but you get a reminder about it."
                 : "None yet. The first browser this employee signs in to the web portal on becomes their registered browser."}
             </p>
           </div>
-          {browser.bound && (
-            <button
-              onClick={() => {
-                if (window.confirm("Clear the registered browser? The next browser this employee signs in on becomes the registered one, and the current browser is signed out.")) {
-                  void call("reset-browser");
-                }
-              }}
-              disabled={loading !== null}
-              className="shrink-0 inline-flex items-center rounded-full px-3 py-1 text-xs font-medium border border-border text-muted hover:bg-surface transition disabled:opacity-50"
-            >
-              {loading === "reset-browser" ? "…" : "Reset"}
-            </button>
-          )}
         </div>
+        {([
+          { slot: 1 as const, on: browser.bound, label: browser.boundLabel, at: browser.boundAt },
+          { slot: 2 as const, on: browser.bound2, label: browser.bound2Label, at: browser.bound2At },
+        ]).map((b) =>
+          b.on ? (
+            <div key={b.slot} className="flex items-center gap-3 rounded-lg bg-surface px-3 py-2">
+              <div className="flex-1 min-w-0 text-xs text-foreground">
+                {b.label ?? "Unknown browser"}
+                {b.at ? ` · since ${new Date(b.at).toLocaleDateString("en-IN", { dateStyle: "medium" })}` : ""}
+              </div>
+              <button
+                onClick={() => {
+                  if (window.confirm("Remove this browser from the list? Its slot is freed so another browser can be registered. It is not signed out.")) {
+                    void call("reset-browser", { slot: b.slot });
+                  }
+                }}
+                disabled={loading !== null}
+                className="shrink-0 inline-flex items-center rounded-full px-3 py-1 text-xs font-medium border border-border text-muted hover:bg-surface transition disabled:opacity-50"
+              >
+                {loading === "reset-browser" ? "…" : "Remove"}
+              </button>
+            </div>
+          ) : null,
+        )}
         {browser.pending && (
           <div className="flex items-start gap-3 rounded-lg bg-amber-500/10 border border-amber-500/20 px-3 py-2">
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-medium text-amber-700">A different browser tried to sign in</p>
+              <p className="text-xs font-medium text-amber-700">A third browser signed in</p>
               <p className="text-xs text-amber-700/90 mt-0.5">
                 {browser.pendingLabel ?? "Unknown browser"}
                 {browser.pendingAt ? ` · ${new Date(browser.pendingAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}` : ""}.
-                Approve it only if the employee really uses this browser now; approving signs the old browser out.
+                They were not blocked. To register this browser, remove one of the two above and approve it; otherwise ignore this.
               </p>
             </div>
             <button
               onClick={() => call("approve-browser")}
-              disabled={loading !== null}
+              disabled={loading !== null || (browser.bound && browser.bound2)}
               className="shrink-0 inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold bg-amber-600 text-white hover:bg-amber-700 transition disabled:opacity-50"
             >
               {loading === "approve-browser" ? "…" : "Approve"}

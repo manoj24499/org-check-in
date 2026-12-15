@@ -222,6 +222,9 @@ export default async function EmployeeDetailPage({
               pending: !!employee.pendingBrowserId,
               pendingLabel: employee.pendingBrowserLabel,
               pendingAt: employee.pendingBrowserAt?.toISOString() ?? null,
+              bound2: !!employee.boundBrowser2Id,
+              bound2Label: employee.boundBrowser2Label,
+              bound2At: employee.boundBrowser2At?.toISOString() ?? null,
             }}
           />
         </div>

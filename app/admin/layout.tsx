@@ -38,7 +38,7 @@ export default async function AdminLayout({
   const ready = isAdmin && organizationId ? organizationId : null;
   const [orgRow, pending, notifications] = await Promise.all([
     ready
-      ? safe("organization", prisma.organization.findUnique({ where: { id: ready }, select: { name: true, isTrial: true, trialEndsAt: true, planTier: true } }), null)
+      ? safe("organization", prisma.organization.findUnique({ where: { id: ready }, select: { name: true, isTrial: true, trialEndsAt: true, planTier: true, crmEnabled: true } }), null)
       : null,
     ready ? safe("pending counts", getPendingCounts(ready), { leave: 0, overtime: 0, support: 0 }) : { leave: 0, overtime: 0, support: 0 },
     // Notifications waiting for the admin (the badge on the sidebar item). Alerts are shown on the
@@ -63,6 +63,7 @@ export default async function AdminLayout({
         pendingOvertimeCount={pendingOvertimeCount}
         pendingSupportCount={pendingSupportCount}
         notificationCount={notifications.length}
+        crmEnabled={orgRow?.crmEnabled ?? false}
         banner={
           <>
             {isAdmin && trial?.onTrial && trial.endsAt && trial.daysLeft !== null ? (

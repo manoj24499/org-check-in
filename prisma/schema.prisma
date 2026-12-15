@@ -154,6 +154,9 @@ model Organization {
   // Extra address (besides the owner admin) that also gets trial reminder / trial-ended emails.
   billingEmail   String?
 
+  // CRM module switch. Off by default so existing organizations see nothing new until it is turned on for them.
+  crmEnabled Boolean @default(false)
+
   users                   User[]
   shifts                  Shift[]
   officeLocation          OfficeLocation?
@@ -165,6 +168,9 @@ model Organization {
   apiKeys                 OrganizationApiKey[]
   planChangeCheckouts     PlanChangeCheckout[]
   kioskDevices            KioskDevice[]
+  crmAccounts             CrmAccount[]
+  crmCounters             CrmCounter[]
+  crmAuditLogs            CrmAuditLog[]
 }
 
 enum PlanChangeStatus {
@@ -478,6 +484,11 @@ model User {
   boundBrowserId     String?
   boundBrowserLabel  String?
   boundBrowserAt     DateTime?
+  // A second registered browser (an employee may use two, e.g. an office PC and a home laptop). It is only ever
+  // filled by an admin approving a pending browser while the first slot is taken.
+  boundBrowser2Id     String?
+  boundBrowser2Label  String?
+  boundBrowser2At     DateTime?
   pendingBrowserId    String?
   pendingBrowserLabel String?
   pendingBrowserAt    DateTime?
@@ -568,6 +579,8 @@ model User {
 
   // Replaces the old bare @unique on employeeCode — see that field's own
   // comment.
+  crmAccountsOwned CrmAccount[] @relation("CrmAccountOwner")
+
   @@unique([organizationId, employeeCode])
   @@index([role])
   @@index([workMode])
@@ -1540,4 +1553,69 @@ model KioskDevice {
 
   @@index([organizationId])
   @@index([pairingCodeHash])
+}
+
+
+// ---------------------------------------------------------------------------
+// CRM
+// ---------------------------------------------------------------------------
+
+enum CrmRecordStatus {
+  ACTIVE
+  INACTIVE
+}
+
+// Per-organization running number for CRM records ("ACC-0001"). One row per (organization, key); incremented
+// atomically so two people creating a record at the same moment never get the same number.
+model CrmCounter {
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  key            String
+  value          Int          @default(0)
+
+  @@id([organizationId, key])
+}
+
+// A customer company. Contacts, opportunities and cases (later modules) will point at this.
+model CrmAccount {
+  id             String          @id @default(cuid())
+  organizationId String
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  accountNumber  String
+  name           String
+  industry       String?
+  website        String?
+  email          String?
+  phone          String?
+  address        String?
+  status         CrmRecordStatus @default(ACTIVE)
+  // The employee responsible for the account. Kept (set to null) if that employee is later removed.
+  ownerId        String?
+  owner          User?           @relation("CrmAccountOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  createdByName  String?
+  updatedByName  String?
+  // Archived accounts are hidden from lists but kept, so history and later related records are not lost.
+  archivedAt     DateTime?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@unique([organizationId, accountNumber])
+  @@index([organizationId, archivedAt, name])
+  @@index([organizationId, ownerId])
+}
+
+// Who changed what on a CRM record. Not tied to the record by a foreign key on purpose: the history outlives it.
+model CrmAuditLog {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  entity         String // "account", later "contact", "lead", ...
+  recordId       String
+  action         String // "create" | "update" | "archive" | "restore"
+  actorName      String
+  // For updates: { field: [before, after] }.
+  changes        Json?
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId, entity, recordId, createdAt])
 }

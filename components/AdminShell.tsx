@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
 import {
   Bell,
+  Building2,
   CalendarCheck,
   CalendarClock,
   CalendarOff,
@@ -35,6 +36,12 @@ import { COUNTS_REFRESH_EVENT } from "./adminCountsEvent";
 
 type Item = { href: string; label: string; icon: LucideIcon; badge?: "leave" | "overtime" | "support" | "notifications" };
 type Group = { title: string; items: Item[] };
+
+// Shown only for organizations that have CRM switched on (see Organization.crmEnabled).
+const CRM_GROUP: Group = {
+  title: "CRM",
+  items: [{ href: "/admin/crm/accounts", label: "Accounts", icon: Building2 }],
+};
 
 const GROUPS: Group[] = [
   {
@@ -96,6 +103,7 @@ export default function AdminShell({
   pendingOvertimeCount,
   pendingSupportCount,
   notificationCount,
+  crmEnabled = false,
   banner,
   children,
 }: {
@@ -105,11 +113,13 @@ export default function AdminShell({
   pendingOvertimeCount: number;
   pendingSupportCount: number;
   notificationCount: number;
+  crmEnabled?: boolean;
   banner?: ReactNode;
   children: ReactNode;
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const groups = crmEnabled ? [...GROUPS.slice(0, 3), CRM_GROUP, ...GROUPS.slice(3)] : GROUPS;
   // Desktop sidebar: an icon rail that opens while hovered or holding keyboard focus.
   const [hovered, setHovered] = useState(false);
   // A short delay before opening or closing, so brushing the pointer past the edge does not flicker the page.
@@ -205,7 +215,7 @@ export default function AdminShell({
     const fade = fadeClass(rail);
     return (
       <nav className="flex flex-col gap-5" aria-label="Admin">
-        {GROUPS.map((group, gi) => (
+        {groups.map((group, gi) => (
           <div key={group.title} className="flex flex-col gap-0.5">
             {rail ? (
               <div className="relative mb-1 h-4">

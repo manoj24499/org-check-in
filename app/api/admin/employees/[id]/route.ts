@@ -10,7 +10,6 @@ import { decodePhoto, MAX_PHOTO_BYTES } from "@/lib/photoUpload";
 import { embedFace } from "@/lib/faceVerify";
 import { PayloadTooLargeError, readJsonWithLimit } from "@/lib/readJsonBody";
 import { istDateKey, parseDateOnlyKey } from "@/lib/istTime";
-import { forgetBoundBrowser } from "@/lib/browserBinding";
 import { formatPersonName, normalizeEmail } from "@/lib/textFormat";
 import { cleanWorkField } from "@/lib/workProfile";
 
@@ -60,6 +59,8 @@ const actionSchema = z.object({
     .nullable()
     .optional(),
   enabled: z.boolean().optional(),
+  // For "reset-browser": which registered browser to remove (1 or 2); omitted clears both.
+  slot: z.union([z.literal(1), z.literal(2)]).optional(),
   // For "set-face-verification-exempt" only.
   exempt: z.boolean().optional(),
   // Optional (re-)enrollment photo for "set-face-verification" — same data
@@ -397,37 +398,34 @@ export async function PATCH(
   }
 
   if (parsed.data.action === "approve-browser" || parsed.data.action === "reset-browser") {
-    // The old browser's session stops working because its browser id no longer matches the registered one
-    // (checked in lib/auth.config.ts's jwt callback).
+    // Registered browsers are a reminder for the admin, not a lock: removing one frees its slot, it doesn't sign it out.
+    const now = new Date();
+    const noPending = { pendingBrowserId: null, pendingBrowserLabel: null, pendingBrowserAt: null };
     if (parsed.data.action === "approve-browser") {
       if (!user.pendingBrowserId) {
         return NextResponse.json({ error: "No browser is waiting for approval." }, { status: 400 });
       }
-      await prisma.user.update({
-        where: { id },
-        data: {
-          boundBrowserId: user.pendingBrowserId,
-          boundBrowserLabel: user.pendingBrowserLabel,
-          boundBrowserAt: new Date(),
-          pendingBrowserId: null,
-          pendingBrowserLabel: null,
-          pendingBrowserAt: null,
-        },
-      });
+      const slotData = !user.boundBrowserId
+        ? { boundBrowserId: user.pendingBrowserId, boundBrowserLabel: user.pendingBrowserLabel, boundBrowserAt: now }
+        : !user.boundBrowser2Id
+          ? { boundBrowser2Id: user.pendingBrowserId, boundBrowser2Label: user.pendingBrowserLabel, boundBrowser2At: now }
+          : null;
+      if (!slotData) {
+        return NextResponse.json(
+          { error: "Both browser slots are in use. Remove one of the registered browsers first, then approve this one. (The employee is not blocked from signing in either way.)" },
+          { status: 400 },
+        );
+      }
+      await prisma.user.update({ where: { id }, data: { ...slotData, ...noPending } });
     } else {
+      const slot = parsed.data.slot;
+      const clear1 = { boundBrowserId: null, boundBrowserLabel: null, boundBrowserAt: null };
+      const clear2 = { boundBrowser2Id: null, boundBrowser2Label: null, boundBrowser2At: null };
       await prisma.user.update({
         where: { id },
-        data: {
-          boundBrowserId: null,
-          boundBrowserLabel: null,
-          boundBrowserAt: null,
-          pendingBrowserId: null,
-          pendingBrowserLabel: null,
-          pendingBrowserAt: null,
-        },
+        data: slot === 1 ? clear1 : slot === 2 ? clear2 : { ...clear1, ...clear2, ...noPending },
       });
     }
-    forgetBoundBrowser(id);
     return NextResponse.json({ ok: true });
   }
 

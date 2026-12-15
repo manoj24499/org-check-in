@@ -199,7 +199,7 @@ export async function getAdminNotifications(
       take: 100,
       select: { id: true, type: true, startDate: true, endDate: true, days: true, cancelledAt: true, user: { select: { id: true, name: true, employeeCode: true } } },
     }),
-    // A browser that tried to sign in to the web portal and was refused, still waiting for approval.
+    // A third browser that signed in to the web portal (both registered slots were taken); a reminder, not a block.
     prisma.user.findMany({
       where: { organizationId, active: true, pendingBrowserId: { not: null }, pendingBrowserAt: { gte: new Date(now.getTime() - 14 * 24 * 3600 * 1000) } },
       select: { id: true, name: true, employeeCode: true, pendingBrowserLabel: true, pendingBrowserAt: true },
@@ -357,8 +357,8 @@ export async function getAdminNotifications(
     out.push({
       key,
       kind: "NEW_BROWSER",
-      title: "Web sign-in from a different browser",
-      message: `${u.name} tried to sign in to the web portal on ${u.pendingBrowserLabel ?? "an unknown browser"}, which isn't their registered browser, and was refused. Open their profile to approve it if they really use this browser now.`,
+      title: "Web sign-in from a third browser",
+      message: `${u.name} signed in to the web portal on ${u.pendingBrowserLabel ?? "an unknown browser"}, a third browser (two are already registered). They were not blocked. Open their profile if you want to swap it in for one of the registered browsers.`,
       occurredAt: u.pendingBrowserAt.toISOString(),
       employee: { id: u.id, name: u.name, employeeCode: u.employeeCode },
       dismissible: true,
