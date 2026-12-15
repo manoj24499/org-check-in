@@ -44,6 +44,8 @@ type Status = {
   shiftEndTime?: string | null;
   canResume?: boolean;
   resumeUsed?: boolean;
+  // WFH / HYBRID: the employee's own home circle(s), drawn on the map.
+  homes?: { latitude: number; longitude: number; radiusMeters: number }[];
   // The open work segment (FIELD and HYBRID only). For FIELD the server switches it between FIELD and OFFICE
   // from the location pings this tab sends while checked in (3 readings in a row inside / outside the office).
   segment?: {
@@ -639,7 +641,7 @@ export default function EmployeeCheckIn({ employeeCode, firstName, requests, foo
                   <span className="sub">You&apos;ve completed today&apos;s attendance.</span>
                 </div>
               ) : (
-                <LiveMap office={mapOffice} focus={office} active={!flipped} />
+                <LiveMap office={mapOffice} homes={status?.homes ?? []} focus={office} active={!flipped} />
               )}
             </div>
             <div style={{ ...FACE, transform: "rotateY(180deg)", visibility: flipped ? "visible" : "hidden", transition: "visibility 0s linear .35s" }}>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Circle, MapContainer, Marker, TileLayer, useMap } from "react-leaflet";
 import L from "leaflet";
 import { setLiveFix } from "@/lib/liveFix";
@@ -21,6 +21,13 @@ const officeIcon = L.divIcon({
   iconSize: [34, 34],
   iconAnchor: [17, 17],
   html: '<span class="lm-office">🏢</span>',
+});
+
+const homeIcon = L.divIcon({
+  className: "",
+  iconSize: [34, 34],
+  iconAnchor: [17, 17],
+  html: '<span class="lm-office">🏠</span>',
 });
 
 /** The geofence circle plus a margin, so the whole allowed area fits on screen. */
@@ -81,8 +88,18 @@ function Follow({ fix, active, place }: { fix: Fix | null; active: boolean; plac
  * yet; it defaults to `office` and is passed separately so employees the office isn't drawn for (WFH) still open
  * on their organization's area instead of the whole country.
  */
-export default function LiveMap({ office, focus, active }: { office: Office | null; focus?: Office | null; active: boolean }) {
-  const place = office ?? focus ?? null;
+export default function LiveMap({
+  office,
+  homes = [],
+  focus,
+  active,
+}: {
+  office: Office | null;
+  homes?: Office[];
+  focus?: Office | null;
+  active: boolean;
+}) {
+  const place = office ?? homes[0] ?? focus ?? null;
   const [fix, setFix] = useState<Fix | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -131,6 +148,16 @@ export default function LiveMap({ office, focus, active }: { office: Office | nu
             <Marker position={[office.latitude, office.longitude]} icon={officeIcon} />
           </>
         )}
+        {homes.map((h, i) => (
+          <Fragment key={`${h.latitude},${h.longitude}`}>
+            <Circle
+              center={[h.latitude, h.longitude]}
+              radius={h.radiusMeters}
+              pathOptions={{ color: "#2563eb", weight: 2, dashArray: "6 6", fillColor: "#3b82f6", fillOpacity: 0.12 }}
+            />
+            <Marker position={[h.latitude, h.longitude]} icon={homeIcon} zIndexOffset={i} />
+          </Fragment>
+        ))}
         {fix && (
           <>
             <Circle center={[fix.latitude, fix.longitude]} radius={fix.accuracy} pathOptions={{ color: "#ef6c00", weight: 1, fillColor: "#ef6c00", fillOpacity: 0.12 }} />

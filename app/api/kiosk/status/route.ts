@@ -318,5 +318,17 @@ export async function GET(req: NextRequest) {
     shiftEndTime: shiftThatDay?.endTime ?? null,
     segment: openSegment ? serializeSegment(openSegment) : null,
     hybrid,
+    // The employee's own home circle(s), for the My Page map. Only for a signed-in caller (never the anonymous kiosk).
+    homes:
+      auth && (user.workMode === "WFH" || user.workMode === "HYBRID")
+        ? [
+            user.homeLatitude != null && user.homeLongitude != null
+              ? { latitude: user.homeLatitude, longitude: user.homeLongitude, radiusMeters: user.homeRadiusMeters }
+              : null,
+            user.home2Latitude != null && user.home2Longitude != null
+              ? { latitude: user.home2Latitude, longitude: user.home2Longitude, radiusMeters: user.home2RadiusMeters }
+              : null,
+          ].filter(Boolean)
+        : [],
   });
 }
