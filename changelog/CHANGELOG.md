@@ -485,3 +485,6 @@ Both are My Page look-and-feel only: no API, database or check-in rule changed.
   pair is now looked up by `dayKey`, not by calendar date. The edit box also shows the IST time regardless
   of the browser's timezone. Files: `app/api/admin/attendance/[id]/route.ts`, `components/AttendanceCalendar.tsx`,
   `lib/istTime.ts` (new `istHHmmOrNull`).
+- **Calendar hours as hours and minutes.** The attendance calendar's day badge showed "8.84 hrs", which read
+  like 8 h 84 m. It now shows "8h 50m", and the month's "Total hours" card shows e.g. "176h 30m" (smaller text
+  for long values). File: `components/AttendanceCalendar.tsx`.

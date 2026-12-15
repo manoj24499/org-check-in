@@ -332,7 +332,7 @@ export default function AttendanceCalendar({
     <div className="grid grid-cols-3 gap-3">
       {[
         { label: "Days present", value: String(monthSummary.daysPresent), icon: CalendarCheck, accent: true },
-        { label: "Total hours", value: monthSummary.totalHours.toFixed(1), icon: Timer, accent: false },
+        { label: "Total hours", value: formatMinutes(monthSummary.totalHours * 3_600_000), icon: Timer, accent: false },
         { label: "Incomplete", value: String(monthSummary.incompleteDays), icon: CircleAlert, accent: false },
       ].map((s) => (
         <div
@@ -342,7 +342,7 @@ export default function AttendanceCalendar({
           }`}
         >
           <s.icon className={`h-4 w-4 ${s.accent ? "text-primary" : "text-muted"}`} />
-          <p className={`mt-2 text-2xl font-semibold leading-none tracking-tight tabular-nums ${s.accent ? "text-primary" : "text-foreground"}`}>
+          <p className={`mt-2 whitespace-nowrap ${s.value.length > 5 ? "text-xl" : "text-2xl"} font-semibold leading-none tracking-tight tabular-nums ${s.accent ? "text-primary" : "text-foreground"}`}>
             {s.value}
           </p>
           <p className="mt-1.5 text-[11px] font-medium text-secondary">{s.label}</p>
@@ -442,7 +442,7 @@ export default function AttendanceCalendar({
             {selectedHours > 0 && (
               <span className="inline-flex items-center gap-1.5 text-xs font-medium text-primary bg-primary/10 border border-primary/20 rounded-full px-2.5 py-1">
                 <Clock className="w-3.5 h-3.5" />
-                {selectedHours.toFixed(2)} hrs
+                {formatMinutes(selectedHours * 3_600_000)}
               </span>
             )}
           </div>
