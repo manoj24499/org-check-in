@@ -19,6 +19,22 @@ export const STREAK_LENGTH = 3;
  */
 export const MAX_RELIABLE_ACCURACY_M = 150;
 
+/**
+ * How much of a reading's own accuracy counts in the person's favour when judging inside or outside. The check-in
+ * gate already lets someone in whose accuracy circle overlaps the area; the same allowance applies here, capped so
+ * that someone who really walks out stops counting as inside soon after leaving.
+ */
+export const MAX_INSIDE_TOLERANCE_M = 50;
+
+/** True when the reading is within the area, allowing for its accuracy (up to MAX_INSIDE_TOLERANCE_M). */
+export function isInsideArea(
+  p: { latitude: number; longitude: number; accuracy?: number | null },
+  target: { latitude: number; longitude: number; radiusMeters: number },
+): boolean {
+  const tolerance = Math.min(Math.max(p.accuracy ?? 0, 0), MAX_INSIDE_TOLERANCE_M);
+  return haversineDistanceMeters(p.latitude, p.longitude, target.latitude, target.longitude) - tolerance <= target.radiusMeters;
+}
+
 export interface Reading {
   latitude: number;
   longitude: number;
@@ -48,9 +64,7 @@ export function computePauseIntervals(
   const sorted = readings
     .filter((r) => r.accuracy == null || r.accuracy <= MAX_RELIABLE_ACCURACY_M)
     .sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
-  const inside = sorted.map(
-    (r) => haversineDistanceMeters(r.latitude, r.longitude, target.latitude, target.longitude) <= target.radiusMeters,
-  );
+  const inside = sorted.map((r) => isInsideArea(r, target));
 
   const intervals: ReplayedPause[] = [];
   let warningAt: Date | null = null;

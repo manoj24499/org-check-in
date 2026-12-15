@@ -14,7 +14,7 @@ import { requireMobileUser } from "@/lib/mobileAuth";
 import { trackingTokenMatches } from "@/lib/trackingToken";
 import { logAttendanceEvent } from "@/lib/attendanceEvents";
 import { checkOutForLeavingOffice, LEFT_OFFICE_CHECKOUT_AFTER_MS } from "@/lib/autoCheckout";
-import { MAX_STREAK_GAP_MS, GRACE_PERIOD_MS, STREAK_LENGTH, MAX_RELIABLE_ACCURACY_M, computePauseIntervals } from "@/lib/pauseReplay";
+import { MAX_STREAK_GAP_MS, GRACE_PERIOD_MS, STREAK_LENGTH, MAX_RELIABLE_ACCURACY_M, computePauseIntervals, isInsideArea } from "@/lib/pauseReplay";
 import {
   findOpenSegment,
   isTransitExpired,
@@ -36,11 +36,9 @@ async function evaluateRangeStreak(
   userId: string,
   sinceTimestamp: Date,
   target: { latitude: number; longitude: number; radiusMeters: number },
-  ping: { latitude: number; longitude: number; timestamp: Date },
+  ping: { latitude: number; longitude: number; timestamp: Date; accuracy?: number | null },
 ): Promise<{ inRange: boolean; confirmed: boolean; streakStart: Date }> {
-  const inRange =
-    haversineDistanceMeters(ping.latitude, ping.longitude, target.latitude, target.longitude) <=
-    target.radiusMeters;
+  const inRange = isInsideArea(ping, target);
 
   const priorPings = await prisma.locationPing.findMany({
     // Trail samples are dense extras for distance accuracy only — counting them
@@ -55,9 +53,7 @@ async function evaluateRangeStreak(
     { timestamp: ping.timestamp, inRange },
     ...priorPings.map((p) => ({
       timestamp: p.timestamp,
-      inRange:
-        haversineDistanceMeters(p.latitude, p.longitude, target.latitude, target.longitude) <=
-        target.radiusMeters,
+      inRange: isInsideArea(p, target),
     })),
   ];
 
@@ -81,18 +77,18 @@ async function continuousOutsideSince(
   userId: string,
   sinceTimestamp: Date,
   target: { latitude: number; longitude: number; radiusMeters: number },
-  ping: { latitude: number; longitude: number; timestamp: Date },
+  ping: { latitude: number; longitude: number; timestamp: Date; accuracy?: number | null },
 ): Promise<Date> {
   const prior = await prisma.locationPing.findMany({
     where: { userId, isTrail: false, accuracy: { lte: MAX_RELIABLE_ACCURACY_M }, timestamp: { gte: sinceTimestamp, lt: ping.timestamp } },
     orderBy: { timestamp: "desc" },
     take: 60,
-    select: { latitude: true, longitude: true, timestamp: true },
+    select: { latitude: true, longitude: true, timestamp: true, accuracy: true },
   });
   let start = ping.timestamp;
   for (const p of prior) {
     if (start.getTime() - p.timestamp.getTime() > MAX_STREAK_GAP_MS) break;
-    if (haversineDistanceMeters(p.latitude, p.longitude, target.latitude, target.longitude) <= target.radiusMeters) break;
+    if (isInsideArea(p, target)) break;
     start = p.timestamp;
   }
   return start;
@@ -136,7 +132,7 @@ async function resolveSessionTarget(
 async function evaluatePauseState(
   checkIn: { id: string; userId: string; timestamp: Date; pauseWarningAt: Date | null },
   target: GeofenceTarget | null,
-  ping: { latitude: number; longitude: number; timestamp: Date },
+  ping: { latitude: number; longitude: number; timestamp: Date; accuracy?: number | null },
   // HYBRID: their own departure prompt ("Heading home?") already went out for
   // the same departure (see evaluateHybridSegment), so the generic warning
   // push is skipped; the warning/pause itself is unchanged.
@@ -327,7 +323,7 @@ async function reconcilePausesAfterBackfill(
  */
 async function evaluateWorkSegment(
   checkIn: { id: string; userId: string },
-  ping: { latitude: number; longitude: number; timestamp: Date },
+  ping: { latitude: number; longitude: number; timestamp: Date; accuracy?: number | null },
   organizationId: string | null,
 ): Promise<{ mode: "OFFICE" | "FIELD"; officeTarget: GeofenceTarget | null } | null> {
   try {
@@ -411,7 +407,7 @@ const OTHER_PLACE: Record<HybridPlace, HybridPlace> = { OFFICE: "HOME", HOME: "O
 async function evaluateHybridSegment(
   checkIn: { id: string; userId: string },
   user: Parameters<typeof resolveGeofenceTarget>[0],
-  ping: { latitude: number; longitude: number; timestamp: Date },
+  ping: { latitude: number; longitude: number; timestamp: Date; accuracy?: number | null },
   // While an approved timed permission is running they're expected to be away — no departure prompt.
   permissionActive: boolean,
 ): Promise<GeofenceTarget | null> {
@@ -533,7 +529,7 @@ async function evaluateTimedPermission(
   checkIn: { id: string; userId: string; timestamp: Date; checkInMode: CheckInMode | null },
   user: Parameters<typeof resolveGeofenceTarget>[0],
   shiftThatDay: { startTime: string; endTime: string } | null,
-  ping: { latitude: number; longitude: number; timestamp: Date },
+  ping: { latitude: number; longitude: number; timestamp: Date; accuracy?: number | null },
 ): Promise<{ active: boolean; autoCheckedOut: boolean }> {
   try {
     const permission = await prisma.timedPermission.findFirst({
@@ -875,7 +871,7 @@ export async function POST(req: NextRequest) {
   }
 
   const timestamp = new Date(parsed.data.timestamp);
-  const ping = { latitude: parsed.data.latitude, longitude: parsed.data.longitude, timestamp };
+  const ping = { latitude: parsed.data.latitude, longitude: parsed.data.longitude, timestamp, accuracy: parsed.data.accuracy };
 
   const permissionResult = await evaluateTimedPermission(checkIn, user, shiftThatDay, ping);
 
