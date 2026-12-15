@@ -488,3 +488,11 @@ Both are My Page look-and-feel only: no API, database or check-in rule changed.
 - **Calendar hours as hours and minutes.** The attendance calendar's day badge showed "8.84 hrs", which read
   like 8 h 84 m. It now shows "8h 50m", and the month's "Total hours" card shows e.g. "176h 30m" (smaller text
   for long values). File: `components/AttendanceCalendar.tsx`.
+- **Home page buttons.** The home page had "Check in / out" (the shared kiosk) and "Admin login", which
+  opened a picker that also offered Employee. Now it has "Employee login" (`/login/employee`) and
+  "Admin login" (`/login/admin`). Employees check in and out from My Page; a shared office kiosk keeps
+  working from its own bookmark (`/kiosk/<org-slug>`, Admin → Kiosk devices). `/kiosk` and `/login` still
+  work. Copy updated to match. Files: `app/page.tsx`, `DOCUMENTATION.md`.
+- **Home page overlap.** The feature chips under the buttons overlapped the Step cards on laptop screens,
+  because the page was locked to the window height. The page now grows when it needs to, the description is
+  back to two lines, and there is a small gap above the steps. File: `app/page.tsx`.

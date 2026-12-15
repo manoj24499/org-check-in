@@ -4,9 +4,7 @@ import {
   ArrowRight,
   Camera,
   CircleCheck,
-  Fingerprint,
   KeyRound,
-  LogIn,
   MapPin,
   Radar,
   ShieldCheck,
@@ -23,8 +21,8 @@ const FEATURES = [
 const STEPS = [
   {
     icon: KeyRound,
-    title: "Enter your PIN",
-    body: "Everyone uses the same shared device. Your PIN says who you are.",
+    title: "Sign in",
+    body: "Employees sign in with their organization code, employee ID and PIN.",
   },
   {
     icon: Camera,
@@ -50,7 +48,7 @@ const CHIP =
 
 export default function HomePage() {
   return (
-    <main className="relative flex min-h-dvh flex-col overflow-hidden bg-background lg:h-dvh">
+    <main className="relative flex min-h-dvh flex-col overflow-x-hidden bg-background">
       {/* Backdrop: faint grid + warm glow behind the kiosk preview */}
       <div
         className="lp-grid pointer-events-none absolute inset-0"
@@ -76,7 +74,7 @@ export default function HomePage() {
         </span>
       </header>
 
-      <section className="relative mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 items-center gap-10 px-6 py-6 sm:px-9 lg:min-h-0 lg:grid-cols-[1.05fr_0.95fr] lg:gap-8 lg:py-2">
+      <section className="relative mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 items-center gap-10 px-6 py-6 sm:px-9 lg:grid-cols-[1.05fr_0.95fr] lg:gap-8 lg:py-4">
         <div className="flex flex-col gap-5">
           <div className="lp-rise inline-flex w-fit items-center gap-2 rounded-full bg-primary/10 px-3 py-1.5">
             <span className="h-1.5 w-1.5 rounded-full bg-primary" />
@@ -99,26 +97,28 @@ export default function HomePage() {
             style={{ animationDelay: "160ms" }}
           >
             Presence photo, geofence and live location for the whole
-            organisation, from one shared device with one PIN.
+            organisation. Sign in to check in and out.
           </p>
 
           <div
             className="lp-rise flex flex-wrap gap-3"
             style={{ animationDelay: "240ms" }}
           >
+            {/* Employees check in and out from My Page after signing in. Shared office kiosks are opened from their
+                own bookmark (/kiosk/<org-slug>, see Admin → Kiosk devices), so the home page doesn't link the kiosk. */}
             <Link
-              href="/kiosk"
+              href="/login/employee"
               className="group inline-flex h-12 items-center gap-2.5 rounded-xl bg-primary px-6 text-[15px] font-medium text-white shadow-[0_14px_28px_-12px_rgba(240,100,0,0.85)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-primary-dark active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
             >
-              <Fingerprint className="h-5 w-5" />
-              Check in / out
+              <User className="h-5 w-5" />
+              Employee login
               <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
             </Link>
             <Link
-              href="/login"
+              href="/login/admin"
               className="inline-flex h-12 items-center gap-2.5 rounded-xl border border-border bg-surface-2 px-6 text-[15px] font-medium text-foreground transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
             >
-              <LogIn className="h-5 w-5" />
+              <ShieldCheck className="h-5 w-5" />
               Admin login
             </Link>
           </div>
@@ -159,7 +159,7 @@ export default function HomePage() {
 
           <div className="lp-float relative rounded-[28px] border border-border bg-surface-2 p-5 shadow-[0_32px_64px_-28px_rgba(41,43,49,0.5)]">
             <div className="mb-4 flex items-center justify-between text-[12px] text-muted">
-              <span className="font-medium text-foreground">Shared kiosk</span>
+              <span className="font-medium text-foreground">Check-in</span>
               <span className="inline-flex items-center gap-1.5 text-emerald-600">
                 <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
                 Ready
@@ -209,7 +209,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="relative mx-auto w-full max-w-6xl shrink-0 px-6 pb-3 sm:px-9">
+      <section className="relative mx-auto w-full max-w-6xl shrink-0 px-6 pb-3 pt-2 sm:px-9">
         <ol
           className="lp-rise grid gap-3 sm:grid-cols-3"
           style={{ animationDelay: "380ms" }}

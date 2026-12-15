@@ -784,7 +784,7 @@ webhook / `GET /api/plan-change/status` polling (`/plans/complete`, every 2.5 s)
 
 | Path | What |
 |---|---|
-| `/` | Landing (links to kiosk / login) |
+| `/` | Landing: "Employee login" → `/login/employee`, "Admin login" → `/login/admin`. No kiosk link since 15 Dec: employees check in from My Page; shared kiosks open their own bookmark `/kiosk/<org-slug>` |
 | `/login`, `/login/admin`, `/signin`, `/login/employee` | Login picker ("Who's signing in?") & forms. Since 26 Nov middleware/sign-out go straight to `/login/admin` or `/login/employee`, and those two pages no longer have a "Back" link. After sign-in a full-screen preloader shows for ≥ 5 s (§ 8) |
 | `/auth/continue` | Continue after sign-in on marketing site (must be fresh, < 2 min) |
 | `/register` | Org signup |
