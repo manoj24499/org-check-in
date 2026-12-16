@@ -343,7 +343,26 @@ Full error table: § 11.1.
 - Auth by `X-Tracking-Token` (or bearer of same user). Rate 120/min per IP.
 - `backfill: true` → stores trail only and replays pauses (`lib/pauseReplay.ts`).
 - Session already checked out → `{tracking:false}` (app stops).
-- **Timed permission**: approved permission opens a pause at start; at end resumes (or auto-checks-out if past shift end).
+- **Timed permission**: **since 16 Dec every permission the employee asks for pauses work, whatever the admin decides**
+  (pending, approved or declined; the decision is the record, and a mistake is fixed with a manual entry). The first
+  ping at/after the start opens the pause (closing any away pause still open at the start); at the end it resumes
+  (or auto-checks-out if past shift end). Before 16 Dec only approved ones paused. A request can be cancelled until it
+  starts, whatever the decision. **Missed pauses are added afterwards** (`lib/permissionBackfill.ts`): a permission
+  that got no pause (no location update during it, or pending before 16 Dec) gets a closed pause over its part inside
+  the session — at check-out (scan, auto check-out), on the admin's decision, and when a day is shown (status, My
+  Page, employee page, attendance APIs). Event `PERMISSION_PAUSE_ADDED`. Past data for everyone:
+  `npx tsx --env-file=.env scripts/backfill-permission-pauses.ts [--apply] [--days=N]`. Overlapping pauses (away + permission) are counted once everywhere
+  (`pausedMsWithin` in `lib/attendanceHours.ts`, mirrored in the app's `attendanceGrouping.ts`).
+  Since 16 Dec the employee can end it early with **"I'm back"** (My Page check-in card, phone Home "Timed permission"
+  row): `POST me/timed-permission/{id}/end` checks the position against the same area as the automatic resume
+  (`lib/sessionTarget.ts`: OFFICE office, WFH home or office if checked in there, HYBRID current place; FIELD and
+  HYBRID in transit no check) and closes the pause now. **After the end time**, while the pause is still open (no ping
+  confirmed them back, e.g. My Page closed), the button stays: a tap within **15 min** of the end counts from the end
+  time, later from the tap (`lib/permissionEnd.ts`, `PERMISSION_END_GRACE_MS`). Not offered / refused after the end of
+  a permission that ran through the shift end (pings check them out). The permission keeps its requested times; `pause.resumedAt`
+  earlier than `endTime` means ended early ("Back early at …" in Admin → Permissions and My Page requests). After that
+  it no longer excuses an OFFICE employee from the 20-minute leaving check-out. Logged as `AttendanceEvent`
+  `PERMISSION_ENDED_BY_EMPLOYEE` (actor `EMPLOYEE`).
 - **End-of-work reminder** push 10 min before shift/overtime end (if `shiftRemindersEnabled`).
 - **Accuracy gate**: pings with accuracy > 150 m are stored but **ignored for decisions**.
 - **FIELD**: 3-ping streak switches FIELD ↔ OFFICE segment automatically.
@@ -388,7 +407,7 @@ Logic: `lib/geofenceTarget.ts`, `lib/geofence.ts`, `lib/hybridSegments.ts`, `lib
 | Request | Created by | Effect |
 |---|---|---|
 | Leave (`TimeOffRequest`) | mobile `me/leave-requests` | APPROVED blocks check-in; balances from `AppSettings` quotas |
-| Timed permission | mobile `me/timed-permission` | **Does nothing until admin APPROVES**; then pauses during the window |
+| Timed permission | mobile `me/timed-permission` | **Pauses work during the window whatever the decision** (since 16 Dec; before, only once APPROVED) |
 | Overtime | mobile `me/overtime`, and My Page "Request Overtime" (since 26 Nov) | **Takes effect immediately** (extends reminder/auto-checkout target); status is record-only |
 | Meeting | mobile `me/meetings`, **My Page "Meeting" button** (since 11 Dec, web session accepted) | Outside shift only, no check-in needed. **Admin approves on `/admin/meetings` (since 12 Dec)**; once APPROVED, its time (minus any part already inside a check-in session) is added to its work day = IST start date, or the day before if it starts before 6:00 AM (`lib/meetings.ts` `workDayKey`, `loadMeetingCredits`). Shown on My Page, the admin employee calendar and the CSV (`MEETING` rows). A meeting that is not declined extends the auto-checkout target only if it starts within 30 min (`MEETING_JOIN_GAP_MS`) of the shift/overtime end |
 | Manual entry | mobile `me/manual-entry-requests` (last 7 days) | APPROVED creates MANUAL attendance |
@@ -649,6 +668,8 @@ check-out time + 60 s.
 | `me/date-of-birth` | POST | save own date of birth once (bearer or web session; § 10.11) — My Page, and the phone app since 1 Dec |
 | `me/birthdays` | GET | (since 4 Dec, `a39807a`) next **5** birthdays in the org: `{id, name, initials, dateLabel "12 Dec", inDays, isYou}` — day and month only; 29 Feb → 28 Feb in other years. Phone app dashboard |
 | `me/timed-permission` | GET, POST | permission (today only) |
+| `me/day-breakdown` | GET | Own permissions (real paused time, decision, manual) and overtime requests (time worked past shift end) per work day, `?days=N` (1–400, default 60). Web session accepted. `lib/dayBreakdown.ts` |
+| `me/timed-permission/[id]/end` | POST | "I'm back": end own approved permission whose pause is still open (before its end: now; after: end time if within 15 min, else now); body `{latitude, longitude, accuracy}` (not needed for FIELD / HYBRID in transit). 409 not approved / not started / already resumed / ran through the shift end / not checked in / outside the area ("about N m outside"); 400 no location or accuracy > 150 m. Web session accepted. 30 / hour |
 | `me/timed-permission/[id]`, `me/overtime/[id]` | DELETE | withdraw own permission (not declined, not started) / overtime (not declined, not closed out at check-out). Used by the phone app's cancel buttons since 4 Dec |
 | `me/work-segment` | GET, POST | FIELD/HYBRID segment switch (409 if a ping changed it simultaneously). Since 12 Dec also accepts the web My Page sign-in (`requireEmployee`), for My Page's Switch buttons |
 | `me/assigned-places`, `.../[id]/skip` | GET, POST | admin-assigned places / skip with reason |
@@ -888,6 +909,17 @@ check-out stays on its check-in day). Shows segments (TRANSIT not counted), paus
 **break** from resume), face badges, offline flags, leave/holiday labels. With `editable`, admin edits times →
 `PATCH /api/admin/attendance/{id}` with `{ time: "HH:mm" }` (IST, placed on the record's `dayKey`; a check-out
 before 6:00 AM that is not after the check-in is the next morning, the 6 AM rule). Photos → `GET /api/attendance/{id}/photo`.
+**Day breakdown (since 16 Dec):** the day detail shows Worked, Permission, Away / breaks, Meetings, Overtime (in
+worked) and Leave separately, then a Permissions list (real paused time, "asked" window if different, decision or
+"Added by admin") and an Overtime list (until, decision, reason, summary, time worked past the shift end). Props
+`permissions` / `overtime` from `loadDayExtras` (`lib/dayBreakdown.ts`); the employee page passes them, and the
+dashboard calendar tab gets them (plus meetings) from `GET /api/admin/employees/{id}/attendance`. My Page's Day
+Details has the same "Hours Breakdown", Permissions and Overtime blocks (`DaySummary.breakdown/permissions/overtime`),
+and the phone's History day detail the same rows (`GET me/day-breakdown`).
+**Manual permission:** Add manual entry has "Whole day" (check-in/out + optional permission inside it) and
+"Permission only" (adds a permission to a day that already has attendance). Saved as an APPROVED TimedPermission
+(`reviewedByName` "… (manual entry)") with a closed pause; must lie inside the session and not overlap another
+permission (`addManualPermission` in `lib/manualEntry.ts`).
 
 ### 15.6 Requests & notifications
 | Component | Page | API |
@@ -1182,7 +1214,7 @@ Request headers from the mobile app (`X-App-Version`, `X-App-Device`, `X-App-Pla
 | Emails not arriving | Resend key / sender domain | `lib/email.ts`, Resend dashboard |
 | Photo returns 404 | older than 45 days (deleted) | `expireOldPhotos` in `kiosk/scan` |
 | Offline check-in rejected | `OFFLINE_*` codes | `AppSettings.offlineCheckInEnabled`, `lib/offlineCheckIn.ts` |
-| Timed permission had no effect | not APPROVED by admin | `/admin/permissions` |
+| Timed permission had no effect | no location ping during the window (pause opens on the first ping at/after the start); add it by hand (Add manual entry → Permission only) | `/admin/permissions`, `lib/manualEntry.ts` |
 | Can't add employee (403) | trial limit (5) | `lib/trial.ts`, `/plans` |
 | Admin / employee logged out when opening a new tab | `TabSecurity`: since 3 Dec only if this browser had no signed-in tab for 12 h (or localStorage is blocked / cleared) | `components/TabSecurity.tsx`, localStorage `tab_auth_at` |
 | Employee web login: "This account is registered to a different browser…" | browser binding (since 1 Dec) — new browser, private window or cleared site data | admin → employee page → **Registered browsers** (up to two) → Approve (fills the free slot) / Remove; `User.pendingBrowser*`; `NEW_BROWSER` alert |

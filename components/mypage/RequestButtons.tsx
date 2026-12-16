@@ -213,7 +213,7 @@ export default function RequestButtons({ leaveOptions }: { leaveOptions: LeaveOp
               ? { title: "Overtime noted", message: "Your admin can see it. Check out when you finish and add a short work summary." }
               : open === "meeting"
                 ? { title: "Meeting sent for approval", message: "Once your admin approves it, its time is added to your worked hours on the date you picked. You'll see the decision under Requests." }
-                : { title: "Permission request sent", message: "Your admin has been notified. Time outside your area isn't counted against you once it's approved." },
+                : { title: "Permission request sent", message: "Your admin has been notified. Work time pauses during it; tap \"I'm back\" if you return early." },
       );
       close();
       router.refresh();

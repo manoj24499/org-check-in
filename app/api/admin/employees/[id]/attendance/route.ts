@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/requireAdmin";
 import { getCalendarSpecialDays } from "@/lib/timeOff";
+import { loadDayExtras } from "@/lib/dayBreakdown";
+import { loadMeetingCredits } from "@/lib/meetings";
+import { backfillPermissionPauses } from "@/lib/permissionBackfill";
 
 export async function GET(
   _req: NextRequest,
@@ -17,7 +20,9 @@ export async function GET(
   });
   if (!employee) return NextResponse.json({ error: "Not found." }, { status: 404 });
 
-  const [attendances, specialDays] = await Promise.all([
+  // A permission with no location update during it got no pause: add it now, so the hours below are right.
+  await backfillPermissionPauses({ userId: id });
+  const [attendances, specialDays, dayExtras, meetingCredits] = await Promise.all([
     // Explicit `select` — same reasoning as /api/mobile/me/attendance: the
     // response never sends photo bytes, only `hasPhoto`, so pulling up to
     // 2000 full presence-photo blobs per employee-history view was pure waste.
@@ -35,7 +40,7 @@ export async function GET(
         recordedOffline: true,
         offlineOutsideArea: true,
         offlineTimeVerified: true,
-        pauses: { select: { pausedAt: true, resumedAt: true, timedPermissionId: true } },
+        pauses: { select: { pausedAt: true, resumedAt: true, timedPermissionId: true, isBreak: true } },
         workSegments: {
           orderBy: { startedAt: "asc" },
           select: { mode: true, heading: true, startedAt: true, endedAt: true },
@@ -43,6 +48,8 @@ export async function GET(
       },
     }),
     getCalendarSpecialDays(id, admin.organizationId),
+    loadDayExtras(id),
+    loadMeetingCredits({ userId: id }),
   ]);
 
   return NextResponse.json({
@@ -59,7 +66,7 @@ export async function GET(
       pauses: r.pauses.map((p) => ({
         pausedAt: p.pausedAt.toISOString(),
         resumedAt: p.resumedAt?.toISOString() ?? null,
-        reason: p.timedPermissionId ? ("permission" as const) : ("geofence" as const),
+        reason: p.isBreak ? ("break" as const) : p.timedPermissionId ? ("permission" as const) : ("geofence" as const),
       })),
       segments: r.workSegments.map((s) => ({
         mode: s.mode,
@@ -69,5 +76,16 @@ export async function GET(
       })),
     })),
     specialDays,
+    // Day breakdown: permissions and overtime per day, and approved meetings (lib/dayBreakdown.ts, lib/meetings.ts).
+    permissions: dayExtras.permissions,
+    overtime: dayExtras.overtime,
+    meetings: meetingCredits.map((m) => ({
+      id: m.id,
+      dayKey: m.dayKey,
+      title: m.title,
+      startAt: m.startAt.toISOString(),
+      endAt: m.endAt.toISOString(),
+      creditMs: m.creditMs,
+    })),
   });
 }

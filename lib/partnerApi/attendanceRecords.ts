@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { computeSegmentSplit, type WorkSegmentInterval } from "@/lib/attendanceHours";
+import { computeSegmentSplit, pausedMsWithin, type WorkSegmentInterval } from "@/lib/attendanceHours";
 
 const IST_TIMEZONE = "Asia/Kolkata";
 
@@ -73,12 +73,12 @@ interface Ctx {
 }
 
 function pauseMinutes(pauses: PauseInterval[]): number {
-  let total = 0;
-  for (const p of pauses) {
-    if (!p.resumedAt) continue;
-    total += (p.resumedAt.getTime() - p.pausedAt.getTime()) / 60_000;
-  }
-  return Math.round(total);
+  // Closed pauses only; overlapping ones (away + permission) counted once.
+  const closed = pauses.filter((p) => p.resumedAt);
+  if (closed.length === 0) return 0;
+  const from = new Date(Math.min(...closed.map((p) => p.pausedAt.getTime())));
+  const to = new Date(Math.max(...closed.map((p) => p.resumedAt!.getTime())));
+  return Math.round(pausedMsWithin(from, to, closed) / 60_000);
 }
 
 async function loadContext(

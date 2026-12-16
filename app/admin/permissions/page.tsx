@@ -27,6 +27,7 @@ export default async function PermissionsPage() {
     orderBy: { startTime: "desc" },
     take: HISTORY_LIMIT,
     include: {
+      pause: { select: { resumedAt: true } },
       attendance: {
         select: { timestamp: true, user: { select: { id: true, employeeCode: true, name: true } } },
       },
@@ -43,6 +44,8 @@ export default async function PermissionsPage() {
     reviewedByName: p.reviewedByName,
     attendanceDate: p.attendance.timestamp.toISOString(),
     employee: p.attendance.user,
+    // "I'm back": the pause ended before the requested end time.
+    endedEarlyAt: p.pause?.resumedAt && p.pause.resumedAt < p.endTime ? p.pause.resumedAt.toISOString() : null,
   }));
 
   const nowMs = Date.now();
@@ -50,7 +53,8 @@ export default async function PermissionsPage() {
     (p) =>
       p.approvalStatus === "APPROVED" &&
       new Date(p.startTime).getTime() <= nowMs &&
-      nowMs < new Date(p.endTime).getTime(),
+      nowMs < new Date(p.endTime).getTime() &&
+      !p.endedEarlyAt,
   );
 
   const startOfToday = new Date();

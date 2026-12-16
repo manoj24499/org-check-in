@@ -57,6 +57,12 @@ export type DaySummary = {
   sessions: { in: string; out: string | null; workedMs: number }[];
   /** Approved meetings counted on this day (already included in workedMs). A day can have meetings and no check-in. */
   meetings?: { title: string; time: string; creditMs: number }[];
+  /** Each kind of time on its own (workMs = check-in sessions only, without meetings; overtime is part of workMs). */
+  breakdown?: { workMs: number; permissionMs: number; awayMs: number; meetingMs: number; overtimeMs: number | null };
+  /** Every permission of the day (any decision; they all pause work): the real paused time and the admin's decision. */
+  permissions?: { time: string; note: string; ms: number | null; idle?: string }[];
+  /** Overtime requests: until when, decision, reason, summary, and time worked past the shift end. */
+  overtime?: { until: string; status: string; reason: string; summary: string | null; ms: number | null }[];
 };
 export type SpecialDay = { kind: "holiday" | "leave"; label: string };
 
@@ -448,6 +454,64 @@ function DayDetail({ dayKey, data }: { dayKey: string; data: TabsData }) {
                 <div key={i} style={{ display: "flex", justifyContent: "space-between", gap: 8, fontVariantNumeric: "tabular-nums" }}>
                   <span>{s.in} → {s.out ?? "In Progress"}</span>
                   <span style={{ fontWeight: 600 }}>{fmtTotal(s.workedMs)}</span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {rec.breakdown && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              <span className="label">Hours Breakdown</span>
+              {[
+                { k: "Worked", v: rec.breakdown.workMs as number | null, show: true },
+                { k: "Permission", v: rec.breakdown.permissionMs as number | null, show: rec.breakdown.permissionMs > 0 || (rec.permissions?.length ?? 0) > 0 },
+                { k: "Away / Breaks", v: rec.breakdown.awayMs as number | null, show: rec.breakdown.awayMs > 0 },
+                { k: "Meetings", v: rec.breakdown.meetingMs as number | null, show: rec.breakdown.meetingMs > 0 },
+                { k: "Overtime (in worked)", v: rec.breakdown.overtimeMs, show: (rec.overtime?.length ?? 0) > 0 },
+              ]
+                .filter((r) => r.show)
+                .map((r) => (
+                  <div key={r.k} style={{ display: "flex", justifyContent: "space-between", gap: 8, fontVariantNumeric: "tabular-nums" }}>
+                    <span>{r.k}</span>
+                    <span style={{ fontWeight: 600 }}>{r.v == null ? "—" : fmtTotal(r.v)}</span>
+                  </div>
+                ))}
+              {special?.kind === "leave" && (
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+                  <span>Leave</span>
+                  <span style={{ fontWeight: 600, color: "var(--mp-success)" }}>{special.label}</span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {rec.permissions && rec.permissions.length > 0 && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              <span className="label">Permissions</span>
+              {rec.permissions.map((p, i) => (
+                <div key={i} style={{ display: "flex", justifyContent: "space-between", gap: 8, fontVariantNumeric: "tabular-nums" }}>
+                  <span style={{ minWidth: 0 }}>
+                    {p.time} <span className="sub">· {p.note}</span>
+                  </span>
+                  <span style={{ fontWeight: 600, flexShrink: 0 }}>{p.ms == null ? (p.idle ?? "Not started yet") : fmtTotal(p.ms)}</span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {rec.overtime && rec.overtime.length > 0 && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              <span className="label">Overtime</span>
+              {rec.overtime.map((o, i) => (
+                <div key={i} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontVariantNumeric: "tabular-nums" }}>
+                    <span>
+                      Until {o.until} <span className="sub">· {o.status}</span>
+                    </span>
+                    <span style={{ fontWeight: 600, flexShrink: 0 }}>{o.ms == null ? "No shift" : fmtTotal(o.ms)}</span>
+                  </div>
+                  <span className="sub" style={{ fontSize: 13 }}>Reason: {o.reason}</span>
+                  {o.summary ? <span className="sub" style={{ fontSize: 13 }}>Summary: {o.summary}</span> : null}
                 </div>
               ))}
             </div>

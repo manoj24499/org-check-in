@@ -26,6 +26,11 @@ export default function ManualEntryButton({ employeeId, employeeName }: { employ
   const [date, setDate] = useState("");
   const [checkIn, setCheckIn] = useState("09:00");
   const [checkOut, setCheckOut] = useState("18:00");
+  // DAY: check-in + check-out for a day with nothing recorded (permission optional). PERMISSION: only a permission,
+  // for a day that already has attendance.
+  const [kind, setKind] = useState<"DAY" | "PERMISSION">("DAY");
+  const [permissionFrom, setPermissionFrom] = useState("");
+  const [permissionTo, setPermissionTo] = useState("");
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -42,7 +47,13 @@ export default function ManualEntryButton({ employeeId, employeeName }: { employ
       const res = await fetch(`/api/admin/employees/${employeeId}/manual-entry`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ date, checkIn, checkOut, reason }),
+        body: JSON.stringify({
+          kind,
+          date,
+          reason,
+          ...(kind === "DAY" ? { checkIn, checkOut } : {}),
+          ...(permissionFrom || permissionTo ? { permissionFrom, permissionTo } : {}),
+        }),
       });
       const data = await res.json().catch(() => ({ error: "Unexpected server response." }));
       if (!res.ok) {
@@ -51,6 +62,8 @@ export default function ManualEntryButton({ employeeId, employeeName }: { employ
       }
       setOpen(false);
       setReason("");
+      setPermissionFrom("");
+      setPermissionTo("");
       router.refresh();
     } finally {
       setSaving(false);
@@ -70,7 +83,7 @@ export default function ManualEntryButton({ employeeId, employeeName }: { employ
               <div>
                 <h3 className="text-base font-semibold text-slate-900">Add manual entry</h3>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  Record a day {employeeName} worked but the device missed. Last {MAX_DAYS_BACK} days only.
+                  Record a day {employeeName} worked but the device missed, or a permission they took. Last {MAX_DAYS_BACK} days only.
                 </p>
               </div>
               <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="text-slate-400 hover:text-slate-600">
@@ -78,20 +91,51 @@ export default function ManualEntryButton({ employeeId, employeeName }: { employ
               </button>
             </div>
             <div className="mt-4 grid grid-cols-2 gap-3">
+              <div className="col-span-2 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 text-xs font-medium" role="radiogroup" aria-label="What to add">
+                {(["DAY", "PERMISSION"] as const).map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    role="radio"
+                    aria-checked={kind === k}
+                    onClick={() => setKind(k)}
+                    className={`rounded-lg px-3 py-1.5 ${kind === k ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"}`}
+                  >
+                    {k === "DAY" ? "Whole day" : "Permission only"}
+                  </button>
+                ))}
+              </div>
               <label className="col-span-2 text-xs font-medium text-slate-600">
                 Date
                 <input type="date" required min={min} max={max} value={date} onChange={(e) => setDate(e.target.value)} className={`${FIELD} mt-1`} />
               </label>
+              {kind === "DAY" ? (
+                <>
+                  <label className="text-xs font-medium text-slate-600">
+                    Check-in
+                    <input type="time" required value={checkIn} onChange={(e) => setCheckIn(e.target.value)} className={`${FIELD} mt-1`} />
+                  </label>
+                  <label className="text-xs font-medium text-slate-600">
+                    Check-out
+                    <input type="time" required value={checkOut} onChange={(e) => setCheckOut(e.target.value)} className={`${FIELD} mt-1`} />
+                  </label>
+                  <p className="col-span-2 -mt-1 text-[11px] text-slate-500">
+                    A check-out earlier than the check-in, before 6:00 AM (e.g. 01:00 AM), means the next morning and counts on this date.
+                  </p>
+                </>
+              ) : null}
               <label className="text-xs font-medium text-slate-600">
-                Check-in
-                <input type="time" required value={checkIn} onChange={(e) => setCheckIn(e.target.value)} className={`${FIELD} mt-1`} />
+                Permission from{kind === "DAY" ? " (optional)" : ""}
+                <input type="time" required={kind === "PERMISSION"} value={permissionFrom} onChange={(e) => setPermissionFrom(e.target.value)} className={`${FIELD} mt-1`} />
               </label>
               <label className="text-xs font-medium text-slate-600">
-                Check-out
-                <input type="time" required value={checkOut} onChange={(e) => setCheckOut(e.target.value)} className={`${FIELD} mt-1`} />
+                Permission to{kind === "DAY" ? " (optional)" : ""}
+                <input type="time" required={kind === "PERMISSION"} value={permissionTo} onChange={(e) => setPermissionTo(e.target.value)} className={`${FIELD} mt-1`} />
               </label>
               <p className="col-span-2 -mt-1 text-[11px] text-slate-500">
-                A check-out earlier than the check-in, before 6:00 AM (e.g. 01:00 AM), means the next morning and counts on this date.
+                {kind === "DAY"
+                  ? "Add a permission if they stepped out during this day. It isn't counted as worked."
+                  : "For a day that already has attendance: a permission they took without applying in the app. It must be within that day's check-in and check-out, and isn't counted as worked."}
               </p>
               <label className="col-span-2 text-xs font-medium text-slate-600">
                 Reason

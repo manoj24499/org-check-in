@@ -6,6 +6,7 @@ import { istDateKey, istTimeOfDay } from "@/lib/istTime";
 import { combineDateAndShiftEndTime } from "@/lib/shiftTime";
 import { computeTotalDistanceMeters } from "@/lib/locationClustering";
 import { extendForMeetings } from "@/lib/meetings";
+import { backfillPermissionPauses } from "@/lib/permissionBackfill";
 
 /** How long after the shift ends a still-checked-in employee gets the "please check out" push. */
 export const AUTO_CHECKOUT_WARN_AFTER_MS = 10 * 60 * 1000;
@@ -262,6 +263,7 @@ export async function runAutoCheckout(
       throw err;
     }
     checkedOut++;
+    await backfillPermissionPauses({ attendanceId: c.id });
     const byOvertime = overtimeEnd.has(c.id);
     void logAttendanceEvent({
       userId: c.userId,

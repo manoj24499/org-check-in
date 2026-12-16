@@ -7,12 +7,14 @@ import NotificationsBell, { type NotifItem } from "@/components/mypage/Notificat
 import UpcomingBirthdays, { type Birthday } from "@/components/mypage/UpcomingBirthdays";
 import { InsightsRow, LeavePanel, type InsightsData, type Tone, type UpNext } from "@/components/mypage/MyPageCards";
 import MyPageTabs, { type DaySummary, type RequestItem } from "@/components/mypage/MyPageTabs";
-import { computeSegmentSplit, computeWorkedMs } from "@/lib/attendanceHours";
+import { computeSegmentSplit, computeWorkedMs, pausedMsWithin } from "@/lib/attendanceHours";
+import { loadDayExtras, NOT_PAUSED_LABEL } from "@/lib/dayBreakdown";
 import { getCalendarSpecialDays, getLeaveBalances } from "@/lib/timeOff";
 import { istDateKey, istTimeOfDay } from "@/lib/istTime";
 import { loadMeetingCredits } from "@/lib/meetings";
 import { istGreeting } from "@/lib/greeting";
 import { formatPersonName } from "@/lib/textFormat";
+import { backfillPermissionPauses } from "@/lib/permissionBackfill";
 
 export const metadata = { title: "My Page" };
 
@@ -66,7 +68,9 @@ export default async function MyPage() {
   const monthStartKey = `${todayKey.slice(0, 8)}01`;
   const monthStart = new Date(keyToDate(monthStartKey).getTime() - 5.5 * 3600_000);
 
-  const [records, me, specialDays, balances, leaveReqs, permissions, overtime, manual, meetingCredits, meetingReqs] = await Promise.all([
+  // A permission with no location update during it got no pause: add it now, so the hours below are right.
+  await backfillPermissionPauses({ userId });
+  const [records, me, specialDays, balances, leaveReqs, permissions, overtime, manual, meetingCredits, meetingReqs, dayExtras] = await Promise.all([
     // Explicit `select`: the page never needs photo bytes, only `hasPhoto`.
     prisma.attendance.findMany({
       where: { userId },
@@ -88,7 +92,7 @@ export default async function MyPage() {
         where: { attendance: { userId } },
         orderBy: { createdAt: "desc" },
         take: 8,
-        select: { id: true, startTime: true, endTime: true, approvalStatus: true, createdAt: true },
+        select: { id: true, startTime: true, endTime: true, approvalStatus: true, createdAt: true, pause: { select: { resumedAt: true } } },
       }),
       [],
     ),
@@ -115,6 +119,8 @@ export default async function MyPage() {
       }),
       [],
     ),
+    // Permissions and overtime per day for Day Details' breakdown (lib/dayBreakdown.ts).
+    safe("day breakdown", loadDayExtras(userId), { permissions: [], overtime: [] }),
   ]);
 
   // Upcoming birthdays across the organization (day and month only; the year never leaves the database).
@@ -256,6 +262,11 @@ export default async function MyPage() {
     day.lastOut = s.outRec ? fmtTime(s.outRec.timestamp) : null;
     day.open = !s.outRec;
     day.workedMs += worked;
+    // Breakdown: permission pauses and away (geofence) / break pauses, each with overlaps counted once.
+    const b = (day.breakdown ??= { workMs: 0, permissionMs: 0, awayMs: 0, meetingMs: 0, overtimeMs: null });
+    b.workMs += worked;
+    b.permissionMs += pausedMsWithin(s.inRec.timestamp, end, s.inRec.pauses.filter((p) => p.timedPermissionId));
+    b.awayMs += pausedMsWithin(s.inRec.timestamp, end, s.inRec.pauses.filter((p) => !p.timedPermissionId));
     if (split) {
       day.officeMs += split.officeMs;
       day.fieldMs += split.fieldMs;
@@ -277,7 +288,35 @@ export default async function MyPage() {
       sessions: [],
     });
     day.workedMs += m.creditMs;
+    (day.breakdown ??= { workMs: 0, permissionMs: 0, awayMs: 0, meetingMs: 0, overtimeMs: null }).meetingMs += m.creditMs;
     (day.meetings ??= []).push({ title: m.title, time: `${fmtTime(m.startAt)}–${fmtTime(m.endAt)}`, creditMs: m.creditMs });
+  }
+  // ---- permissions and overtime per day (Day Details) ----
+  const DECISION = { PENDING: "Waiting for approval", APPROVED: "Approved", REJECTED: "Declined" } as const;
+  for (const p of dayExtras.permissions) {
+    const day = days[p.dayKey];
+    if (!day) continue;
+    const from = new Date(p.pausedFrom ?? p.startTime);
+    const to = p.pausedTo ? new Date(p.pausedTo) : p.pausedFrom ? null : new Date(p.endTime);
+    const asked = p.pausedTo && p.pausedTo !== p.endTime ? ` · asked ${fmtTime(new Date(p.startTime))}–${fmtTime(new Date(p.endTime))}` : "";
+    (day.permissions ??= []).push({
+      time: `${fmtTime(from)}–${to ? fmtTime(to) : "now"}`,
+      note: `${p.manual ? "Added by admin" : DECISION[p.status]}${asked}`,
+      ms: p.pausedFrom ? p.pausedMs : null,
+      idle: NOT_PAUSED_LABEL[p.notPaused ?? "upcoming"],
+    });
+  }
+  for (const o of dayExtras.overtime) {
+    const day = days[o.dayKey];
+    if (!day) continue;
+    (day.overtime ??= []).push({
+      until: fmtTime(new Date(o.estimatedEndAt)),
+      status: DECISION[o.status],
+      reason: o.reason,
+      summary: o.workSummary,
+      ms: o.overtimeMs,
+    });
+    if (day.breakdown && o.overtimeMs != null) day.breakdown.overtimeMs = (day.breakdown.overtimeMs ?? 0) + o.overtimeMs;
   }
   const firstDayKey = chrono.length ? istDateKey(chrono[0]!.timestamp) : todayKey;
 
@@ -291,9 +330,9 @@ export default async function MyPage() {
       status: statusTone(r.status).label, tone: statusTone(r.status).tone,
     })),
     ...permissions.map<Req>((p) => ({
-      letter: "P", at: p.createdAt.getTime(), id: p.id, kind: "permission", canCancel: p.approvalStatus === "PENDING" || (p.approvalStatus === "APPROVED" && p.startTime.getTime() > now.getTime()),
+      letter: "P", at: p.createdAt.getTime(), id: p.id, kind: "permission", canCancel: p.startTime.getTime() > now.getTime(),
       title: `Timed Permission · ${fmtDay(p.startTime)} ${fmtTime(p.startTime)}–${fmtTime(p.endTime)}`,
-      sub: `${fmtDur(p.endTime.getTime() - p.startTime.getTime())} · Requested ${fmtDay(p.createdAt)}`,
+      sub: `${fmtDur(p.endTime.getTime() - p.startTime.getTime())}${p.pause?.resumedAt && p.pause.resumedAt < p.endTime ? ` · Back early at ${fmtTime(p.pause.resumedAt)}` : ""} · Requested ${fmtDay(p.createdAt)}`,
       status: statusTone(p.approvalStatus).label, tone: statusTone(p.approvalStatus).tone,
     })),
     ...overtime.map<Req>((o) => ({

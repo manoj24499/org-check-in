@@ -25,6 +25,7 @@ import { findActiveCheckIn } from "@/lib/activeSession";
 import { logAttendanceEvent } from "@/lib/attendanceEvents";
 import { readClientInfo } from "@/lib/clientInfo";
 import { resolveKioskDevice } from "@/lib/kioskDevice";
+import { backfillPermissionPauses } from "@/lib/permissionBackfill";
 
 const scanSchema = z.object({
   // Which organization this kiosk belongs to — sent by app/kiosk/[orgSlug]
@@ -1194,6 +1195,9 @@ async function handlePost(req: NextRequest, ctx: AttemptContext) {
       // the schema comment on OvertimeRequest.workSummary); absent, the
       // request is simply marked submitted with nothing attached, visible
       // to admins as "no summary given."
+      // A permission today with no location update during it: add its pause now the day is closed.
+      await backfillPermissionPauses({ attendanceId: todaysCheckIn.id });
+
       const activeOvertime = await prisma.overtimeRequest.findFirst({
         where: { attendanceId: todaysCheckIn.id, submittedAt: null },
         orderBy: { createdAt: "desc" },

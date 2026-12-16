@@ -8,6 +8,7 @@ import type { CheckInMode } from "@prisma/client";
 import { sendPushNotification } from "@/lib/pushNotifications";
 import { combineDateAndShiftEndTime } from "@/lib/shiftTime";
 import { extendTargetForMeetings } from "@/lib/meetings";
+import { resolveHybridCurrentTarget, resolveSessionTarget } from "@/lib/sessionTarget";
 import { loadShiftAssignments, shiftForDate } from "@/lib/shiftAssignment";
 import { istDateKey } from "@/lib/istTime";
 import { requireMobileUser } from "@/lib/mobileAuth";
@@ -94,26 +95,6 @@ async function continuousOutsideSince(
   return start;
 }
 
-/**
- * The geofence target for a WFH/OFFICE employee's session — not just at
- * check-in. A WFH employee who chose "Office" for the day (see
- * /api/kiosk/scan's effectiveWorkMode) needs to keep being checked against
- * the office location for every ping afterward too, not just the initial
- * check-in gate; otherwise the very next ping would see them "away from
- * home" and start the auto-pause countdown despite them having said they'd
- * be in the office. FIELD is resolved separately via its own segment-based
- * target and never calls this.
- */
-async function resolveSessionTarget(
-  user: Parameters<typeof resolveGeofenceTarget>[0],
-  checkInMode: CheckInMode | null,
-  near?: { latitude: number; longitude: number } | null,
-): Promise<GeofenceTarget | null> {
-  if (user.workMode === "WFH" && checkInMode === "OFFICE") {
-    return user.organizationId ? resolveOfficeLocationTarget(user.organizationId) : null;
-  }
-  return resolveGeofenceTarget(user, near);
-}
 
 /**
  * Auto-pause/resume evaluation, run on every ping against whichever target
@@ -149,14 +130,14 @@ async function evaluatePauseState(
       // in the meantime). The check-out is recorded where that time outside began.
       const outSince = await continuousOutsideSince(checkIn.userId, checkIn.timestamp, target, ping);
       if (ping.timestamp.getTime() - outSince.getTime() >= LEFT_OFFICE_CHECKOUT_AFTER_MS) {
-        // A permission they applied for (waiting or approved) that covers right now excuses it: the usual
-        // warning and pause rules apply instead.
+        // A permission they asked for (any decision) that covers right now excuses it.
         const excused = await prisma.timedPermission.findFirst({
           where: {
             attendanceId: checkIn.id,
-            approvalStatus: { in: ["PENDING", "APPROVED"] },
             startTime: { lte: ping.timestamp },
             endTime: { gte: ping.timestamp },
+            // Ended early ("I'm back", me/timed-permission/[id]/end): it no longer covers time after that.
+            NOT: { pause: { is: { resumedAt: { lte: ping.timestamp } } } },
           },
           select: { id: true },
         });
@@ -364,20 +345,6 @@ async function evaluateWorkSegment(
 }
 
 
-/**
- * The geofence a HYBRID employee is held to right now: their current
- * segment's place (OFFICE -> office, HOME -> home), none while in TRANSIT or
- * with no open segment. Used where the timeline isn't being advanced, e.g.
- * the timed-permission resume check.
- */
-async function resolveHybridCurrentTarget(
-  checkInId: string,
-  user: Parameters<typeof resolveGeofenceTarget>[0],
-): Promise<GeofenceTarget | null> {
-  const current = await findOpenSegment(checkInId);
-  if (!current || (current.mode !== "OFFICE" && current.mode !== "HOME")) return null;
-  return resolveHybridPlaceTarget(current.mode, user);
-}
 
 const OTHER_PLACE: Record<HybridPlace, HybridPlace> = { OFFICE: "HOME", HOME: "OFFICE" };
 
@@ -517,13 +484,10 @@ async function evaluateHybridSegment(
  * caller can skip the geofence auto-pause for this ping — the two must never
  * both try to manage the same session's pause state at once.
  *
- * Only ever considers APPROVED permissions — a PENDING or REJECTED one is
- * invisible here, so an unapproved request simply does nothing until an
- * admin decides it (see /api/admin/timed-permissions/[id]). Approving one
- * whose window already started (or even already ended) still works
- * correctly with no special-casing, since this is purely a function of
- * "where does ping.timestamp fall relative to startTime/endTime" — it
- * doesn't matter when the approval itself happened.
+ * Every permission the employee asked for pauses work, whatever the admin's
+ * decision (pending, approved or declined; rule since 16 Dec): the employee
+ * may take the time, and a wrong one is fixed later with a manual entry. So
+ * when (or whether) the admin decides doesn't change the pause.
  */
 async function evaluateTimedPermission(
   checkIn: { id: string; userId: string; timestamp: Date; checkInMode: CheckInMode | null },
@@ -535,7 +499,6 @@ async function evaluateTimedPermission(
     const permission = await prisma.timedPermission.findFirst({
       where: {
         attendanceId: checkIn.id,
-        approvalStatus: "APPROVED",
         startTime: { lte: ping.timestamp },
         OR: [{ pause: null }, { pause: { resumedAt: null } }],
       },
@@ -545,10 +508,17 @@ async function evaluateTimedPermission(
     if (!permission) return { active: false, autoCheckedOut: false };
 
     if (!permission.pause) {
-      // First ping at/after the requested start — open the pause.
-      await prisma.attendancePause.create({
-        data: { attendanceId: checkIn.id, pausedAt: permission.startTime, timedPermissionId: permission.id },
-      });
+      // First ping at/after the requested start — open the pause. An away (geofence) pause still open from before
+      // the start is closed there, so the two don't cover the same minutes.
+      await prisma.$transaction([
+        prisma.attendancePause.updateMany({
+          where: { attendanceId: checkIn.id, resumedAt: null, timedPermissionId: null, pausedAt: { lt: permission.startTime } },
+          data: { resumedAt: permission.startTime },
+        }),
+        prisma.attendancePause.create({
+          data: { attendanceId: checkIn.id, pausedAt: permission.startTime, timedPermissionId: permission.id },
+        }),
+      ]);
       return { active: true, autoCheckedOut: false };
     }
 

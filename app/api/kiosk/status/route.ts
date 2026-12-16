@@ -17,6 +17,8 @@ import { combineDateAndShiftEndTime, computeLateness } from "@/lib/shiftTime";
 import { checkFaceVerifyHealth } from "@/lib/faceVerify";
 import { OFFLINE_MAX_AGE_MINUTES } from "@/lib/offlineCheckIn";
 import { resolveKioskDevice } from "@/lib/kioskDevice";
+import { PERMISSION_END_GRACE_MS, permissionRunsThroughShiftEnd } from "@/lib/permissionEnd";
+import { backfillPermissionPauses } from "@/lib/permissionBackfill";
 
 // Lightweight, PIN-less lookup so the kiosk can steer an employee to the
 // right button (Check In vs Check Out) and warn them about a forgotten
@@ -223,12 +225,22 @@ export async function GET(req: NextRequest) {
   // computeWorkedMs already does for closed sessions — and show a live
   // "outside time" counter for whichever one is still open. Previously this
   // only checked existence and discarded the row(s) entirely.
+  // Today's permission that ended with no location update during it: add its pause, so the live hours are right.
+  if (checkIn) await backfillPermissionPauses({ attendanceId: checkIn.id });
+  // Each pause says why it paused (since 16 Dec): a permission, a break between check-out and check-in again, or
+  // away from the area — so the app can show outside time and permission time separately.
   const pauses = checkIn
-    ? await prisma.attendancePause.findMany({
-        where: { attendanceId: checkIn.id },
-        select: { pausedAt: true, resumedAt: true },
-        orderBy: { pausedAt: "asc" },
-      })
+    ? (
+        await prisma.attendancePause.findMany({
+          where: { attendanceId: checkIn.id },
+          select: { pausedAt: true, resumedAt: true, timedPermissionId: true, isBreak: true },
+          orderBy: { pausedAt: "asc" },
+        })
+      ).map((p) => ({
+        pausedAt: p.pausedAt,
+        resumedAt: p.resumedAt,
+        reason: p.isBreak ? ("break" as const) : p.timedPermissionId ? ("permission" as const) : ("geofence" as const),
+      }))
     : [];
   const isPaused = pauses.some((p) => p.resumedAt === null);
 
@@ -245,6 +257,30 @@ export async function GET(req: NextRequest) {
   // then has no basis to restrict anything.
   const shiftMap = await loadShiftAssignments(user.id);
   const shiftThatDay = shiftForDate(shiftMap, checkIn?.timestamp ?? new Date());
+
+  // The timed permission (any decision, they all pause) whose pause is still open (or due, before the first ping opened it) — offers
+  // "I'm back" (/api/mobile/me/timed-permission/[id]/end, rules in lib/permissionEnd.ts): before its end, and after
+  // it until work has started again, unless it ran through the shift end. Signed-in callers only, never the kiosk.
+  const nowForPermission = new Date();
+  const openPermission =
+    auth && checkIn && !checkOut
+      ? await prisma.timedPermission.findFirst({
+          where: {
+            attendanceId: checkIn.id,
+            startTime: { lte: nowForPermission },
+            OR: [{ pause: null }, { pause: { is: { resumedAt: null } } }],
+          },
+          select: { id: true, startTime: true, endTime: true },
+          orderBy: { startTime: "desc" },
+        })
+      : null;
+  const permissionEnded = Boolean(openPermission && openPermission.endTime <= nowForPermission);
+  const permissionPause =
+    openPermission &&
+    checkIn &&
+    !(permissionEnded && permissionRunsThroughShiftEnd(openPermission.endTime, checkIn.timestamp, shiftThatDay))
+      ? openPermission
+      : null;
 
   // The open work segment of the current session (FIELD and HYBRID only —
   // everyone else has none), same shape as GET /api/mobile/me/work-segment.
@@ -311,6 +347,16 @@ export async function GET(req: NextRequest) {
     offlineMaxAgeMinutes: OFFLINE_MAX_AGE_MINUTES,
     isPaused,
     pauses,
+    permissionPause: permissionPause
+      ? {
+          id: permissionPause.id,
+          startTime: permissionPause.startTime.toISOString(),
+          endTime: permissionPause.endTime.toISOString(),
+          ended: permissionEnded,
+          // A tap until then still counts from the end time.
+          graceUntil: new Date(permissionPause.endTime.getTime() + PERMISSION_END_GRACE_MS).toISOString(),
+        }
+      : null,
     lateMinutes: checkIn?.lateMinutes ?? null,
     leaveType: checkIn?.leaveType ?? "NONE",
     checkInMode: checkIn?.checkInMode ?? null,

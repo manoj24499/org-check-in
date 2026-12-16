@@ -6,6 +6,7 @@ import { getCalendarSpecialDays } from "@/lib/timeOff";
 import { loadMeetingCredits } from "@/lib/meetings";
 import EmployeeActions from "@/components/EmployeeActions";
 import AttendanceCalendar from "@/components/AttendanceCalendar";
+import { loadDayExtras } from "@/lib/dayBreakdown";
 import ManualEntryButton from "@/components/ManualEntryButton";
 import ShiftScheduleEditor from "@/components/ShiftScheduleEditor";
 import EmployeeDobEditor from "@/components/EmployeeDobEditor";
@@ -14,6 +15,7 @@ import EditEmployeeDetailsButton from "@/components/EditEmployeeDetailsButton";
 import { RecentActivityList } from "@/components/RecentActivityList";
 import { ArrowLeft, AlertTriangle } from "lucide-react";
 import { Avatar, CARD, Page, Pill } from "@/components/admin/ui";
+import { backfillPermissionPauses } from "@/lib/permissionBackfill";
 
 export const metadata = { title: "Employee" };
 
@@ -79,7 +81,9 @@ export default async function EmployeeDetailPage({
 
   if (!employee || employee.role !== "EMPLOYEE") notFound();
 
-  const [specialDays, shiftAssignments, shifts, meetingCredits] = await Promise.all([
+  // A permission with no location update during it got no pause: add it now, so the hours below are right.
+  await backfillPermissionPauses({ userId: employee.id });
+  const [specialDays, shiftAssignments, shifts, meetingCredits, dayExtras] = await Promise.all([
     getCalendarSpecialDays(employee.id, session.user.organizationId),
     prisma.shiftAssignment.findMany({
       where: { userId: employee.id },
@@ -92,6 +96,8 @@ export default async function EmployeeDetailPage({
     }),
     // Approved meetings: their time is added to the calendar day they count on (see lib/meetings.ts).
     loadMeetingCredits({ userId: employee.id }),
+    // Permissions and overtime per day, shown separately from worked hours in the day detail.
+    loadDayExtras(employee.id),
   ]);
   const meetings = meetingCredits.map((m) => ({
     id: m.id,
@@ -278,7 +284,16 @@ export default async function EmployeeDetailPage({
             <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-slate-900">Attendance Calendar</h2>
             <ManualEntryButton employeeId={employee.id} employeeName={employee.name} />
           </div>
-          <AttendanceCalendar attendances={attendances} specialDays={specialDays} meetings={meetings} layout="split" editable workMode={employee.workMode} />
+          <AttendanceCalendar
+            attendances={attendances}
+            specialDays={specialDays}
+            meetings={meetings}
+            permissions={dayExtras.permissions}
+            overtime={dayExtras.overtime}
+            layout="split"
+            editable
+            workMode={employee.workMode}
+          />
         </div>
       </div>
     </Page>

@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
-export type AttendanceEventKind = "AUTO_CHECKOUT_WARNING" | "AUTO_CHECKOUT" | "MANUAL_ENTRY" | "PUSH_SENT" | "WORK_RESUMED" | "TRACKING_STOPPED";
+export type AttendanceEventKind = "AUTO_CHECKOUT_WARNING" | "AUTO_CHECKOUT" | "MANUAL_ENTRY" | "PUSH_SENT" | "WORK_RESUMED" | "TRACKING_STOPPED" | "PERMISSION_ENDED_BY_EMPLOYEE" | "PERMISSION_PAUSE_ADDED";
 
 // The table only exists once its migration has been applied. If it's missing, stop trying for a while instead
 // of failing (and logging an error) on every check-in, push and cron run.
@@ -16,7 +16,7 @@ export async function logAttendanceEvent(event: {
   organizationId?: string | null;
   attendanceId?: string | null;
   kind: AttendanceEventKind;
-  actor: "SYSTEM" | "ADMIN";
+  actor: "SYSTEM" | "ADMIN" | "EMPLOYEE";
   summary: string;
   detail?: Record<string, unknown>;
 }): Promise<void> {

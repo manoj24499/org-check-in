@@ -233,7 +233,7 @@ export async function getAdminNotifications(
       key: `permission:${p.id}`,
       kind: "PERMISSION_REQUEST",
       title: "Permission request",
-      message: "Asked for a timed pause. Nothing changes for them until you approve or decline.",
+      message: "Asked for a timed pause. Their work time pauses during it whatever you decide; your decision is the record (fix mistakes with a manual entry).",
       occurredAt: p.createdAt.toISOString(),
       employee: p.attendance.user,
       dismissible: false,

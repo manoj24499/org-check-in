@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/requireAdmin";
 import { sendPushNotification } from "@/lib/pushNotifications";
+import { backfillPermissionPauses } from "@/lib/permissionBackfill";
 
 const bodySchema = z.object({
   decision: z.enum(["APPROVED", "REJECTED"]),
@@ -44,6 +45,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       reviewedByName: admin.session.user.name ?? admin.session.user.email ?? "Admin",
     },
   });
+
+  // Whatever the decision, the permission pauses work: if it already ran with no location update, add its pause.
+  await backfillPermissionPauses({ permissionId: id });
 
   const windowLabel = `${formatTime(updated.startTime)}–${formatTime(updated.endTime)}`;
   await sendPushNotification(

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
-import { ArrowLeftRight, Building2, Car, Home, Info, Loader2, LogIn, LogOut, MapPin, RefreshCw, ShieldCheck } from "lucide-react";
+import { ArrowLeftRight, Building2, Car, Home, Hourglass, Info, Loader2, LogIn, LogOut, MapPin, RefreshCw, ShieldCheck } from "lucide-react";
 import CameraCapture, { type CameraCaptureHandle } from "./CameraCapture";
 import {
   getServerTrackingHealth,
@@ -16,6 +16,7 @@ import {
   subscribeTrackingHealth,
 } from "@/lib/locationTracker";
 import { TRACKING_STOP_TEXT, trackingStop } from "@/lib/trackingHealth";
+import { pausedMsWithin } from "@/lib/attendanceHours";
 import { haversineDistanceMeters } from "@/lib/geofence";
 import { getRecentFix } from "@/lib/liveFix";
 
@@ -40,6 +41,9 @@ type Status = {
   checkInAt?: string | null;
   checkOutPhotoRequired?: boolean;
   pauses?: { pausedAt: string; resumedAt: string | null }[];
+  // An approved timed permission pausing work right now; "I'm back" ends it early.
+  // After its end (ended) it stays until work has started again; a tap before graceUntil counts from the end time.
+  permissionPause?: { id: string; startTime: string; endTime: string; ended?: boolean; graceUntil?: string } | null;
   shiftStartTime?: string | null;
   shiftEndTime?: string | null;
   canResume?: boolean;
@@ -256,6 +260,50 @@ export default function EmployeeCheckIn({ employeeCode, firstName, requests, foo
     }
   };
 
+  // On an approved permission right now: "I'm back" ends it early (POST me/timed-permission/[id]/end). The server
+  // checks the location against the same area as the automatic resume at the permission's end.
+  const permissionNow = isWorking ? (status?.permissionPause ?? null) : null;
+  const [endingPermission, setEndingPermission] = useState(false);
+  const [permissionError, setPermissionError] = useState<string | null>(null);
+  const endPermission = async () => {
+    if (!permissionNow) return;
+    setEndingPermission(true);
+    setPermissionError(null);
+    try {
+      // FIELD (and HYBRID while travelling) need no location; the server ignores it then. Others need it.
+      let coords: Coords | null = null;
+      try {
+        coords = await getPosition();
+      } catch (err) {
+        if (workMode !== "FIELD") {
+          setPermissionError(
+            geoCode(err) === 1
+              ? "Location permission is required. Allow location for this site in the browser, then try again."
+              : "Couldn't find your location. Please try again.",
+          );
+          return;
+        }
+      }
+      const res = await fetch(`/api/mobile/me/timed-permission/${permissionNow.id}/end`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(coords ?? {}),
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setPermissionError(data.error ?? `Couldn't end the permission (error ${res.status}). Please try again.`);
+      }
+      await loadStatus();
+      router.refresh();
+    } catch {
+      setPermissionError("Network error. Please try again.");
+    } finally {
+      setEndingPermission(false);
+    }
+  };
+  const fmtIst = (iso: string) =>
+    new Date(iso).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true });
+
   // Field worker, not checked in yet: watch the location and pick Office inside the office area, Field outside it.
   // Stops once they choose by hand.
   const autoPick = workMode === "FIELD" && canPickPlace && Boolean(office);
@@ -463,11 +511,11 @@ export default function EmployeeCheckIn({ employeeCode, firstName, requests, foo
   const checkInMs = status?.checkInAt ? new Date(status.checkInAt).getTime() : null;
   const pauseMs =
     now && checkInMs
-      ? (status?.pauses ?? []).reduce((sum, p) => {
-          const from = new Date(p.pausedAt).getTime();
-          const to = p.resumedAt ? new Date(p.resumedAt).getTime() : now;
-          return sum + Math.max(0, to - from);
-        }, 0)
+      ? pausedMsWithin(
+          new Date(checkInMs),
+          new Date(now),
+          (status?.pauses ?? []).map((p) => ({ pausedAt: new Date(p.pausedAt), resumedAt: p.resumedAt ? new Date(p.resumedAt) : null })),
+        )
       : 0;
   const workedMs = isWorking && now && checkInMs ? Math.max(0, now - checkInMs - pauseMs) : 0;
   const shiftStart = hhmmToMinutes(status?.shiftStartTime);
@@ -725,6 +773,27 @@ export default function EmployeeCheckIn({ employeeCode, firstName, requests, foo
             {fieldNow === "OFFICE" ? <Building2 size={16} /> : <MapPin size={16} />}
             {fieldNow === "OFFICE" ? "Office Mode" : "Field Mode"}
             <span className="sub" style={{ fontWeight: 400, fontSize: 12, marginLeft: "auto" }}>switches when you reach or leave the office</span>
+          </div>
+        )}
+
+        {permissionNow && (
+          <div role="group" aria-label="On permission" style={{ display: "flex", flexDirection: "column", gap: 8, padding: 12, borderRadius: 12, background: "var(--mp-muted)" }}>
+            <div role="status" style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, fontWeight: 600 }}>
+              <Hourglass size={16} />
+              {permissionNow.ended ? `Permission ended at ${fmtIst(permissionNow.endTime)}` : `On permission until ${fmtIst(permissionNow.endTime)}`}
+            </div>
+            <button type="button" className="btn btn-primary" disabled={endingPermission || busy} onClick={() => void endPermission()}>
+              <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
+                {endingPermission ? <Loader2 size={16} className="animate-spin" /> : <LogIn size={16} />}
+                I&apos;m back
+              </span>
+            </button>
+            <p className="sub" style={{ margin: 0, fontSize: 12 }}>
+              {permissionNow.ended
+                ? `Your work time hasn't started again yet. Tap this once you're in your work area. Until ${permissionNow.graceUntil ? fmtIst(permissionNow.graceUntil) : "15 minutes after"} it counts from ${fmtIst(permissionNow.endTime)}; after that, from when you tap.`
+                : `Back before ${fmtIst(permissionNow.endTime)}? Tap this once you're in your work area, and work time starts again now instead of at the end of the permission.`}
+            </p>
+            {permissionError && <p style={{ margin: 0, fontSize: 13, color: "var(--mp-danger)" }}>{permissionError}</p>}
           </div>
         )}
 

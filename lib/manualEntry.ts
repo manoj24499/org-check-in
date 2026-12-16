@@ -216,8 +216,107 @@ export async function createManualAttendance(params: {
     return result;
   } catch (err) {
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
-      throw new ManualEntryConflictError("That day already has a check-in or check-out recorded.");
+      throw new ManualEntryConflictError(
+        "That day already has a check-in or check-out recorded. Fix its times with the pencil on the calendar, or choose \"Permission only\" to add a permission to it.",
+      );
     }
     throw err;
   }
+}
+
+/**
+ * A permission the admin enters by hand (Add manual entry → permission): for a permission the employee took but
+ * didn't apply for in the app, or one that needs correcting. Saved as an APPROVED TimedPermission with a closed
+ * pause, so it counts exactly like one taken in the app (not worked; overlapping away pauses count once).
+ *
+ * Times are "HH:mm" IST on the work day `dateKey`; a time before 06:00 that is earlier than the check-in is the next
+ * morning (the 6 AM rule). The window must lie inside the session (check-in to check-out, or to now while still
+ * checked in) and must not overlap another permission of that session.
+ */
+export function resolveManualPermissionWindow(
+  dateKey: string,
+  from: string,
+  to: string,
+  session: { checkInAt: Date; checkOutAt: Date | null },
+): { startAt: Date; endAt: Date } | { error: string } {
+  const day = parseDateOnlyKey(dateKey);
+  if (!day || !HHMM.test(from) || !HHMM.test(to)) return { error: "Enter valid permission times." };
+  const place = (hhmm: string) => {
+    let at = combineISTDateAndTime(day, hhmm)!;
+    if (at < session.checkInAt && Number(hhmm.slice(0, 2)) < WORK_DAY_ROLLOVER_HOUR) at = new Date(at.getTime() + 86_400_000);
+    return at;
+  };
+  const startAt = place(from);
+  let endAt = place(to);
+  if (endAt <= startAt && Number(to.slice(0, 2)) < WORK_DAY_ROLLOVER_HOUR) endAt = new Date(endAt.getTime() + 86_400_000);
+  if (endAt <= startAt) return { error: "Permission end must be after its start." };
+  const sessionEnd = session.checkOutAt ?? new Date();
+  if (startAt < session.checkInAt || endAt > sessionEnd) {
+    return {
+      error: session.checkOutAt
+        ? `The permission must be between the check-in (${istHHmm(session.checkInAt)}) and the check-out (${istHHmm(session.checkOutAt)}).`
+        : `The permission must be after the check-in (${istHHmm(session.checkInAt)}) and not in the future.`,
+    };
+  }
+  return { startAt, endAt };
+}
+
+export async function addManualPermission(params: {
+  userId: string;
+  organizationId: string;
+  dateKey: string;
+  from: string;
+  to: string;
+  reason: string;
+  approvedByName: string;
+}) {
+  const { userId, organizationId, dateKey, from, to, reason, approvedByName } = params;
+  const rows = await prisma.attendance.findMany({
+    where: { userId, dayKey: dateKey, type: { in: ["CHECK_IN", "CHECK_OUT"] } },
+    select: { id: true, type: true, timestamp: true },
+  });
+  const checkIn = rows.find((r) => r.type === "CHECK_IN");
+  const checkOut = rows.find((r) => r.type === "CHECK_OUT") ?? null;
+  if (!checkIn) throw new ManualEntryConflictError("That day has no check-in, so there is no work time to add a permission to. Add the whole day instead.");
+
+  const window = resolveManualPermissionWindow(dateKey, from, to, { checkInAt: checkIn.timestamp, checkOutAt: checkOut?.timestamp ?? null });
+  if ("error" in window) throw new ManualEntryConflictError(window.error);
+
+  const overlapping = await prisma.timedPermission.findFirst({
+    where: { attendanceId: checkIn.id, startTime: { lt: window.endAt }, endTime: { gt: window.startAt } },
+    select: { startTime: true, endTime: true },
+  });
+  if (overlapping) {
+    throw new ManualEntryConflictError(
+      `That overlaps a permission already recorded (${istHHmm(overlapping.startTime)}–${istHHmm(overlapping.endTime)}).`,
+    );
+  }
+
+  const now = new Date();
+  const permission = await prisma.$transaction(async (tx) => {
+    const p = await tx.timedPermission.create({
+      data: {
+        attendanceId: checkIn.id,
+        startTime: window.startAt,
+        endTime: window.endAt,
+        approvalStatus: "APPROVED",
+        reviewedAt: now,
+        reviewedByName: `${approvedByName} (manual entry)`,
+      },
+    });
+    await tx.attendancePause.create({
+      data: { attendanceId: checkIn.id, pausedAt: window.startAt, resumedAt: window.endAt, timedPermissionId: p.id },
+    });
+    return p;
+  });
+  void logAttendanceEvent({
+    userId,
+    organizationId,
+    attendanceId: checkIn.id,
+    kind: "MANUAL_ENTRY",
+    actor: "ADMIN",
+    summary: `Permission entered by hand by ${approvedByName}: ${window.startAt.toISOString()} to ${window.endAt.toISOString()}. Reason given: ${reason}`,
+    detail: { approvedBy: approvedByName, reason, dateKey, permissionId: permission.id, startAt: window.startAt.toISOString(), endAt: window.endAt.toISOString() },
+  });
+  return permission;
 }

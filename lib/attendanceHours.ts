@@ -4,6 +4,33 @@ export interface PauseInterval {
 }
 
 /**
+ * Total paused time between `from` and `to`, counting overlapping pauses once (an away pause and a permission pause
+ * can cover the same minutes) and clipping each to the window. A still-open pause runs to `to`.
+ */
+export function pausedMsWithin(from: Date, to: Date, pauses: PauseInterval[]): number {
+  const a = from.getTime();
+  const b = to.getTime();
+  const spans = pauses
+    .map((p) => [Math.max(a, p.pausedAt.getTime()), Math.min(b, (p.resumedAt ?? to).getTime())] as const)
+    .filter(([s, e]) => e > s)
+    .sort((x, y) => x[0] - y[0]);
+  let total = 0;
+  let curS = -Infinity;
+  let curE = -Infinity;
+  for (const [s, e] of spans) {
+    if (s > curE) {
+      if (curE > curS) total += curE - curS;
+      curS = s;
+      curE = e;
+    } else if (e > curE) {
+      curE = e;
+    }
+  }
+  if (curE > curS) total += curE - curS;
+  return total;
+}
+
+/**
  * Milliseconds actually worked between a CHECK_IN and CHECK_OUT, excluding
  * any paused intervals. A still-open pause (resumedAt null) is treated as
  * ending at checkOut — the scan route also explicitly closes any open pause
@@ -23,10 +50,7 @@ export function computeWorkedMs(
   segments?: WorkSegmentInterval[],
 ): number {
   const totalMs = checkOut.getTime() - checkIn.getTime();
-  const pausedMs = pauses.reduce((sum, p) => {
-    const end = p.resumedAt ?? checkOut;
-    return sum + Math.max(0, end.getTime() - p.pausedAt.getTime());
-  }, 0);
+  const pausedMs = pausedMsWithin(checkIn, checkOut, pauses);
   const transitMs =
     segments && segments.some((s) => s.mode === "TRANSIT")
       ? computeSegmentSplit(checkIn, checkOut, segments, pauses).transitMs
@@ -69,17 +93,9 @@ export function computeSegmentSplit(
     const end = rawEnd > checkOut ? checkOut : rawEnd;
     if (end <= start) continue;
 
-    let segmentMs = end.getTime() - start.getTime();
-    for (const pause of pauses) {
-      const pauseStart = pause.pausedAt;
-      const pauseEnd = pause.resumedAt ?? checkOut;
-      const overlapStart = pauseStart > start ? pauseStart : start;
-      const overlapEnd = pauseEnd < end ? pauseEnd : end;
-      if (overlapEnd > overlapStart) {
-        segmentMs -= overlapEnd.getTime() - overlapStart.getTime();
-      }
-    }
-    segmentMs = Math.max(0, segmentMs);
+    // Open pauses run to check-out; overlapping pauses count once (pausedMsWithin).
+    const closedAtCheckOut = pauses.map((p) => ({ pausedAt: p.pausedAt, resumedAt: p.resumedAt ?? checkOut }));
+    const segmentMs = Math.max(0, end.getTime() - start.getTime() - pausedMsWithin(start, end, closedAtCheckOut));
 
     if (segment.mode === "OFFICE") split.officeMs += segmentMs;
     else if (segment.mode === "HOME") split.homeMs += segmentMs;

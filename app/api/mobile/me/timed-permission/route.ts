@@ -13,9 +13,10 @@ const bodySchema = z.object({
 });
 
 /**
- * Self-declared, takes effect immediately (no approval step) — see
- * /api/kiosk/location's evaluateTimedPermission for how the resulting pause
- * actually opens/resolves as location pings arrive.
+ * Asks for a pause window today. Work pauses during it whatever the admin later decides (pending, approved or
+ * declined): /api/kiosk/location's evaluateTimedPermission opens and resolves the pause as location pings arrive.
+ * The admin's decision is the record; a wrong one is fixed with a manual entry. The employee can end a running one
+ * with "I'm back" (./[id]/end).
  */
 export async function POST(req: NextRequest) {
   const auth = await requireEmployee(req);
@@ -53,14 +54,11 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Refuse a second request while one is still pending/unresolved — avoids
-  // ambiguity about which permission governs the pause /api/kiosk/location
-  // manages. A REJECTED permission doesn't count — it never controlled
-  // anything, so there's no reason to block a fresh request because of it.
+  // Refuse a second request while one hasn't finished — avoids ambiguity about which permission governs the pause
+  // /api/kiosk/location manages. Any decision counts, since every permission pauses.
   const existing = await prisma.timedPermission.findFirst({
     where: {
       attendanceId: checkIn.id,
-      approvalStatus: { not: "REJECTED" },
       OR: [{ pause: null }, { pause: { resumedAt: null } }],
     },
   });
@@ -103,6 +101,10 @@ export async function GET(req: NextRequest) {
       startTime: p.startTime.toISOString(),
       endTime: p.endTime.toISOString(),
       status: derivePermissionStatus(p),
+      // Work is paused by it right now (any decision): started, and not ended by a location update or "I'm back".
+      pauseOpen: p.startTime <= new Date() && (!p.pause || p.pause.resumedAt === null),
+      // "I'm back": the pause ended before the requested end time.
+      endedEarlyAt: p.pause?.resumedAt && p.pause.resumedAt < p.endTime ? p.pause.resumedAt.toISOString() : null,
     })),
   });
 }

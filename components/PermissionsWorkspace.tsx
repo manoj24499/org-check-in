@@ -19,6 +19,8 @@ export interface PermissionEntry {
   /** Date of the check-in this permission belongs to. */
   attendanceDate: string;
   employee: { id: string; employeeCode: string; name: string };
+  /** Set when the employee ended it early with "I'm back": when work started again. */
+  endedEarlyAt?: string | null;
 }
 
 const STATUS_TONE: Record<PermissionStatus, Tone> = { PENDING: "amber", APPROVED: "green", REJECTED: "red" };
@@ -219,6 +221,9 @@ export default function PermissionsWorkspace({
                           <span className="tabular-nums">
                             {formatTime(p.startTime)} – {formatTime(p.endTime)}
                           </span>
+                          {p.endedEarlyAt ? (
+                            <span className="tabular-nums font-medium text-emerald-700">Back early at {formatTime(p.endedEarlyAt)}</span>
+                          ) : null}
                         </p>
                       </div>
                     </div>

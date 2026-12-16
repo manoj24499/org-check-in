@@ -4,9 +4,8 @@ import { requireEmployee } from "@/lib/webEmployee";
 import { limitEmployeeAction } from "@/lib/actionLimit";
 
 /**
- * Withdraw a timed-permission request the caller made themselves, for when it was sent by mistake: while it is
- * pending, or after approval until its time window begins (the pause only starts at the window's start). The request
- * is simply removed.
+ * Withdraw a timed-permission request the caller made themselves, for when it was sent by mistake: until its time
+ * window begins, whatever the admin decided (every permission pauses work from its start). The request is removed.
  */
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireEmployee(req);
@@ -20,13 +19,10 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     select: { approvalStatus: true, startTime: true, pause: { select: { id: true } } },
   });
   if (!permission) return NextResponse.json({ error: "Not found." }, { status: 404 });
-  if (permission.approvalStatus === "REJECTED") {
-    return NextResponse.json({ error: "This request was declined, so there is nothing to cancel." }, { status: 409 });
-  }
-  // An approved permission can be cancelled until its time window begins; after that the pause has started (or is
-  // about to), and that time is already part of the day's record.
-  if (permission.pause || (permission.approvalStatus === "APPROVED" && permission.startTime <= new Date())) {
-    return NextResponse.json({ error: "This permission has already started, so it can't be cancelled." }, { status: 409 });
+  // Until its time window begins; after that the pause has started (or is about to) and is part of the day's record.
+  // Back early? "I'm back" ends it instead.
+  if (permission.pause || permission.startTime <= new Date()) {
+    return NextResponse.json({ error: "This permission has already started, so it can't be cancelled. Tap \"I'm back\" when you return." }, { status: 409 });
   }
 
   // The status in the filter means a decision made at the same moment wins, and nothing is deleted.

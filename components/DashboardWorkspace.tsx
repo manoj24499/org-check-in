@@ -4,7 +4,12 @@ import { useSyncedState } from "./useSyncedState";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Search, X, Loader2, Download, MapPin, Users } from "lucide-react";
 import { Avatar, BTN_SECONDARY, CARD, EmptyState, Pill, SectionTitle, Segmented, TABLE } from "./admin/ui";
-import AttendanceCalendar, { type CalendarSpecialDay } from "./AttendanceCalendar";
+import AttendanceCalendar, {
+  type CalendarMeeting,
+  type CalendarOvertime,
+  type CalendarPermission,
+  type CalendarSpecialDay,
+} from "./AttendanceCalendar";
 import dynamic from "next/dynamic";
 import LiveLocationModal from "./LiveLocationModal";
 import type { MapOffice } from "./AllEmployeesMap";
@@ -471,6 +476,12 @@ function CalendarPanel({ employees }: { employees: EmployeeSummary[] }) {
     null,
   );
   const [specialDays, setSpecialDays] = useState<Record<string, CalendarSpecialDay>>({});
+  // Day breakdown extras (permissions, overtime, meetings) from the same request.
+  const [extras, setExtras] = useState<{ permissions: CalendarPermission[]; overtime: CalendarOvertime[]; meetings: CalendarMeeting[] }>({
+    permissions: [],
+    overtime: [],
+    meetings: [],
+  });
   const [loading, setLoading] = useState(false);
 
   const filtered = useMemo(() => {
@@ -495,6 +506,11 @@ function CalendarPanel({ employees }: { employees: EmployeeSummary[] }) {
         if (cancelled) return;
         setAttendances(Array.isArray(data?.attendances) ? data.attendances : []);
         setSpecialDays(data?.specialDays ?? {});
+        setExtras({
+          permissions: Array.isArray(data?.permissions) ? data.permissions : [],
+          overtime: Array.isArray(data?.overtime) ? data.overtime : [],
+          meetings: Array.isArray(data?.meetings) ? data.meetings : [],
+        });
       })
       .catch(() => {
         if (!cancelled) {
@@ -602,7 +618,15 @@ function CalendarPanel({ employees }: { employees: EmployeeSummary[] }) {
           // admin shell was itself only 95% width — now that the shell is
           // full-bleed (see app/admin/layout.tsx), that cap just left a
           // narrow calendar floating in a mostly-empty card.
-          <AttendanceCalendar attendances={attendances} specialDays={specialDays} layout="split" workMode={selected.workMode} />
+          <AttendanceCalendar
+            attendances={attendances}
+            specialDays={specialDays}
+            permissions={extras.permissions}
+            overtime={extras.overtime}
+            meetings={extras.meetings}
+            layout="split"
+            workMode={selected.workMode}
+          />
         )}
       </div>
     </div>

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireMobileUser } from "@/lib/mobileAuth";
 import { computeSegmentSplit } from "@/lib/attendanceHours";
+import { backfillPermissionPauses } from "@/lib/permissionBackfill";
 
 export async function GET(req: NextRequest) {
   const auth = await requireMobileUser(req);
@@ -10,6 +11,8 @@ export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const take = Math.min(Math.max(Number(searchParams.get("take")) || 30, 1), 100);
   const cursor = searchParams.get("cursor");
+  // A permission with no location update during it got no pause: add it now (first page only), so hours are right.
+  if (!cursor) await backfillPermissionPauses({ userId: auth.sub });
 
   // Explicit `select` — the response below never includes photo bytes (just
   // `hasPhoto`; the actual image is fetched separately, one at a time, via
@@ -26,7 +29,7 @@ export async function GET(req: NextRequest) {
       method: true,
       timestamp: true,
       hasPhoto: true,
-      pauses: { select: { pausedAt: true, resumedAt: true } },
+      pauses: { select: { pausedAt: true, resumedAt: true, timedPermissionId: true, isBreak: true } },
       // FIELD (Office/Field) and HYBRID (Office/Transit/Home) timelines; empty otherwise.
       workSegments: {
         orderBy: { startedAt: "asc" },
@@ -63,6 +66,8 @@ export async function GET(req: NextRequest) {
       pauses: r.pauses.map((p) => ({
         pausedAt: p.pausedAt.toISOString(),
         resumedAt: p.resumedAt?.toISOString() ?? null,
+        // Why it paused (since 16 Dec): a permission, a break after checking out and back in, or away from the area.
+        reason: p.isBreak ? "break" : p.timedPermissionId ? "permission" : "geofence",
       })),
       segments: r.workSegments.map((s) => ({
         mode: s.mode,

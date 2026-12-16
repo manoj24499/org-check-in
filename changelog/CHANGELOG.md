@@ -500,3 +500,65 @@ Both are My Page look-and-feel only: no API, database or check-in rule changed.
   straight to `/login/admin`, the "New organization? Register here" link (only on the `/login` picker) was no
   longer reachable from the home page. `/login/admin` now shows "Don't have a workspace yet? Get started"
   (→ `/plans` → `/register`). File: `app/login/admin/page.tsx`.
+
+## 2026-12-16
+
+- **"I'm back": end a permission early.** An approved permission (e.g. 3:00 – 5:00) kept work paused until its
+  end time even if the employee was back at 4:30. Now, while it runs, My Page's check-in card shows "On permission
+  until 5:00 PM" with an **I'm back** button (the phone app has the same on Home). It ends the pause at that moment
+  once the employee is inside their work area (same area as the automatic resume; FIELD and HYBRID-in-transit need
+  no check). Admin → Permissions and My Page requests show "Back early at 4:30 PM"; "On permission now" drops it.
+  After ending, the permission no longer excuses leaving the office.
+  - New `POST /api/mobile/me/timed-permission/[id]/end`; `GET /api/kiosk/status` adds `permissionPause`
+    (signed-in callers); `GET me/timed-permission` adds `endedEarlyAt`.
+  - `resolveSessionTarget` / `resolveHybridCurrentTarget` moved from `app/api/kiosk/location/route.ts` to the new
+    `lib/sessionTarget.ts` (unchanged) so both routes share them.
+  - `AttendanceEvent` kind `PERMISSION_ENDED_BY_EMPLOYEE`, actor `EMPLOYEE` (both plain strings, no migration).
+  - Files: `app/api/mobile/me/timed-permission/[id]/end/route.ts`, `app/api/mobile/me/timed-permission/route.ts`,
+    `app/api/kiosk/location/route.ts`, `app/api/kiosk/status/route.ts`, `lib/sessionTarget.ts`,
+    `lib/attendanceEvents.ts`, `components/EmployeeCheckIn.tsx`, `app/admin/permissions/page.tsx`,
+    `components/PermissionsWorkspace.tsx`, `app/my-page/page.tsx`, `DOCUMENTATION.md` (§10.2, API table).
+- **"I'm back" after the permission's end too.** Work restarts by itself from location pings after a permission
+  ends, but a laptop with My Page closed sends none, so the pause stayed open until the page was opened again.
+  Now the button stays after the end time until work has started again: tapped within **15 minutes** of the end it
+  counts from the end time, later it counts from the tap. Not offered for a permission that ran through the shift
+  end. Rules in the new `lib/permissionEnd.ts`; `GET /api/kiosk/status`'s `permissionPause` adds `ended` and
+  `graceUntil`. The event kind is `PERMISSION_ENDED_BY_EMPLOYEE` (renamed before release from `…_EARLY`).
+  Files: `lib/permissionEnd.ts`, `app/api/mobile/me/timed-permission/[id]/end/route.ts`,
+  `app/api/kiosk/status/route.ts`, `components/EmployeeCheckIn.tsx`, `DOCUMENTATION.md`.
+- **Every permission pauses work; day breakdown everywhere; manual permission.**
+  - **Rule:** a permission the employee asks for pauses work during its window whatever the admin decides (pending,
+    approved or declined). The decision is the record; a mistake is fixed with a manual entry. Cancel works until
+    the start, whatever the decision. This also removes the late-approval problem (a same-day approval after the
+    window used to pause until the next location update, not the permission's end).
+    Files: `app/api/kiosk/location/route.ts` (no approval filter; closes an open away pause at the start),
+    `app/api/kiosk/status/route.ts`, `app/api/mobile/me/timed-permission/route.ts` (+ `pauseOpen`),
+    `[id]/route.ts` (cancel), `[id]/end/route.ts`, `app/my-page/page.tsx`, `components/mypage/RequestButtons.tsx`,
+    `lib/adminNotifications.ts`.
+  - **Overlapping pauses counted once:** new `pausedMsWithin` in `lib/attendanceHours.ts` (merges and clips), used by
+    `computeWorkedMs`, `computeSegmentSplit`, the partner API's pause minutes and My Page's live timer. Before, an away
+    pause and a permission over the same minutes were both subtracted.
+  - **Day breakdown:** Worked / Permission / Away / Meetings / Overtime / Leave shown separately, with permission times
+    and decisions and overtime details, on the admin employee page and dashboard calendar tab
+    (`components/AttendanceCalendar.tsx`, `components/DashboardWorkspace.tsx`, `app/admin/employees/[id]/page.tsx`,
+    `app/api/admin/employees/[id]/attendance/route.ts`), My Page Day Details (`components/mypage/MyPageTabs.tsx`,
+    `app/my-page/page.tsx`) and the phone (new `GET /api/mobile/me/day-breakdown`; `me/attendance` pauses gain
+    `reason`). Data from the new `lib/dayBreakdown.ts`.
+  - **Manual permission:** Add manual entry → "Whole day" (optional permission inside it) or "Permission only" (for a
+    day that already has attendance). `lib/manualEntry.ts` (`resolveManualPermissionWindow`, `addManualPermission`;
+    the "day already has a check-in" message now points to the pencil edit or Permission only),
+    `app/api/admin/employees/[id]/manual-entry/route.ts`, `components/ManualEntryButton.tsx`.
+- **Status pauses carry a reason.** `GET /api/kiosk/status` `pauses[]` now include `reason` ("permission" /
+  "break" / "geofence"), so the phone's Home can show outside time and permission time apart.
+  File: `app/api/kiosk/status/route.ts`.
+- **Permissions that never paused are paused afterwards.** A permission with no location update during it (app
+  closed, sharing off, or still pending before the 16 Dec rule) had no pause, so its time counted as worked and the
+  day showed "Permission 0h · Not started" (e.g. 14 Dec, 8–10 PM, approved next day). New
+  `lib/permissionBackfill.ts` adds a closed pause over the part inside the session; it runs at check-out
+  (`app/api/kiosk/scan/route.ts`, `lib/autoCheckout.ts`), on the admin's decision
+  (`app/api/admin/timed-permissions/[id]/route.ts`) and before a day is shown (`app/api/kiosk/status/route.ts`,
+  `app/my-page/page.tsx`, `app/admin/employees/[id]/page.tsx`, `app/api/admin/employees/[id]/attendance/route.ts`,
+  `app/api/mobile/me/attendance/route.ts`). Logged as `PERMISSION_PAUSE_ADDED`. One-off for everyone's past days:
+  `scripts/backfill-permission-pauses.ts` (dry run by default, `--apply`).
+  The "Not started" label now says "Not started yet", "Not paused yet" or "Outside work time" (`notPaused` on
+  `DayPermission`; `components/AttendanceCalendar.tsx`, `components/mypage/MyPageTabs.tsx`).

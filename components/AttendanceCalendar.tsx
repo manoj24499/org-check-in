@@ -21,7 +21,7 @@ import {
   MapPinOff,
   RotateCcw,
 } from "lucide-react";
-import { computeSegmentSplit, computeWorkedMs } from "@/lib/attendanceHours";
+import { computeSegmentSplit, computeWorkedMs, pausedMsWithin } from "@/lib/attendanceHours";
 import { istHHmmOrNull } from "@/lib/istTime";
 
 type AttendanceRecord = {
@@ -59,6 +59,36 @@ export type CalendarSpecialDay = { kind: "holiday" | "leave"; label: string };
 
 /** An approved meeting whose time counts on `dayKey` (IST "YYYY-MM-DD", see lib/meetings.ts's workDayKey). */
 export type CalendarMeeting = { id: string; dayKey: string; title: string; startAt: string; endAt: string; creditMs: number };
+
+/** A permission or overtime request of a session, keyed by its work day (see lib/dayBreakdown.ts). */
+export type { DayPermission as CalendarPermission, DayOvertime as CalendarOvertime } from "@/lib/dayBreakdown";
+import type { DayPermission, DayOvertime } from "@/lib/dayBreakdown";
+// Same text as NOT_PAUSED_LABEL in lib/dayBreakdown.ts (that file reads the database, so it can't be imported here).
+const NOT_PAUSED = { upcoming: "Not started yet", running: "Not paused yet", outside: "Outside work time" } as const;
+
+const DECISION_LABEL = { PENDING: "Waiting for approval", APPROVED: "Approved", REJECTED: "Declined" } as const;
+
+/** Paused time of the given reasons inside a day's sessions, overlapping pauses counted once. */
+function pausedForDay(list: Event[] | undefined, reasons: ("geofence" | "permission" | "break")[]) {
+  if (!list) return 0;
+  let total = 0;
+  let openIn: Event | null = null;
+  const close = (end: Date) => {
+    if (!openIn) return;
+    const pauses = (openIn.pauses ?? [])
+      .filter((p) => reasons.includes(p.reason ?? "geofence"))
+      .map((p) => ({ pausedAt: new Date(p.pausedAt), resumedAt: p.resumedAt ? new Date(p.resumedAt) : null }));
+    total += pausedMsWithin(openIn.date, end, pauses);
+  };
+  for (const e of list) {
+    if (e.type === "CHECK_IN") openIn = e;
+    else if (e.type === "CHECK_OUT" && openIn) {
+      close(e.date);
+      openIn = null;
+    }
+  }
+  return total;
+}
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -136,8 +166,14 @@ export default function AttendanceCalendar({
   editable = false,
   workMode,
   meetings = [],
+  permissions = [],
+  overtime = [],
 }: {
   attendances: AttendanceRecord[];
+  /** Every permission of each session (any decision; they all pause work). */
+  permissions?: DayPermission[];
+  /** Overtime requests, with the time worked past the shift end. */
+  overtime?: DayOvertime[];
   /** Approved meetings: their time is added to the day they count on. */
   meetings?: CalendarMeeting[];
   /** Keyed "YYYY-MM-DD" — see lib/timeOff.ts's getCalendarSpecialDays. A day
@@ -245,6 +281,17 @@ export default function AttendanceCalendar({
   const selectedMeetings = selectedKey ? (meetingsByDay.get(selectedKey) ?? []) : [];
   const selectedHours = hoursForDay(selectedList) + meetingHours(selectedKey);
   const selectedSpecial = selectedKey && !selectedList?.length ? specialDays[selectedKey] : undefined;
+  // Day breakdown: each kind of time on its own line.
+  const selectedPermissions = selectedKey ? permissions.filter((p) => p.dayKey === selectedKey) : [];
+  const selectedOvertime = selectedKey ? overtime.filter((o) => o.dayKey === selectedKey) : [];
+  const selectedLeave = selectedKey && specialDays[selectedKey]?.kind === "leave" ? specialDays[selectedKey] : undefined;
+  const selectedWorkMs = hoursForDay(selectedList) * 3_600_000;
+  const selectedPermissionMs = pausedForDay(selectedList, ["permission"]);
+  const selectedAwayMs = pausedForDay(selectedList, ["geofence", "break"]);
+  const selectedMeetingMs = meetingHours(selectedKey) * 3_600_000;
+  const selectedOvertimeMs = selectedOvertime.reduce((sum, o) => sum + (o.overtimeMs ?? 0), 0);
+  const showBreakdown =
+    (selectedList?.length ?? 0) > 0 || selectedMeetings.length > 0 || selectedPermissions.length > 0 || selectedOvertime.length > 0;
 
   function changeMonth(delta: number) {
     setNavDir(delta);
@@ -446,6 +493,77 @@ export default function AttendanceCalendar({
               </span>
             )}
           </div>
+
+          {showBreakdown && (
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-1 rounded-lg border border-border bg-white px-3 py-2 text-sm sm:grid-cols-3">
+              {[
+                { k: "Worked", v: selectedWorkMs, show: true },
+                { k: "Permission", v: selectedPermissionMs, show: selectedPermissions.length > 0 || selectedPermissionMs > 0 },
+                { k: "Away / breaks", v: selectedAwayMs, show: selectedAwayMs > 0 },
+                { k: "Meetings", v: selectedMeetingMs, show: selectedMeetingMs > 0 },
+                { k: "Overtime (in worked)", v: selectedOvertimeMs, show: selectedOvertime.length > 0 },
+              ]
+                .filter((r) => r.show)
+                .map((r) => (
+                  <div key={r.k} className="flex flex-col">
+                    <dt className="text-[11px] font-medium uppercase tracking-wide text-muted">{r.k}</dt>
+                    <dd className="font-semibold tabular-nums text-foreground">{formatMinutes(r.v)}</dd>
+                  </div>
+                ))}
+              {selectedLeave && (
+                <div className="flex flex-col">
+                  <dt className="text-[11px] font-medium uppercase tracking-wide text-muted">Leave</dt>
+                  <dd className="font-semibold text-emerald-700">{selectedLeave.label}</dd>
+                </div>
+              )}
+            </dl>
+          )}
+
+          {selectedPermissions.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted">Permissions</p>
+              {selectedPermissions.map((p) => {
+                const from = new Date(p.pausedFrom ?? p.startTime);
+                const to = p.pausedTo ? new Date(p.pausedTo) : null;
+                return (
+                  <div key={p.id} className="flex items-center justify-between gap-3 rounded-lg bg-white border border-border px-3 py-2 text-sm">
+                    <span className="min-w-0">
+                      <span className="font-medium tabular-nums">
+                        {formatTimeOfDay(from)}–{to ? formatTimeOfDay(to) : p.pausedFrom ? "now" : formatTimeOfDay(new Date(p.endTime))}
+                      </span>
+                      <span className="text-muted">
+                        {" "}
+                        · {p.manual ? "Added by admin" : DECISION_LABEL[p.status]}
+                        {p.pausedTo && p.pausedTo !== p.endTime ? ` · asked ${formatTimeOfDay(new Date(p.startTime))}–${formatTimeOfDay(new Date(p.endTime))}` : ""}
+                      </span>
+                    </span>
+                    <span className="shrink-0 font-semibold tabular-nums text-indigo-600">{p.pausedFrom ? formatMinutes(p.pausedMs) : NOT_PAUSED[p.notPaused ?? "upcoming"]}</span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {selectedOvertime.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted">Overtime</p>
+              {selectedOvertime.map((o) => (
+                <div key={o.id} className="flex flex-col gap-0.5 rounded-lg bg-white border border-border px-3 py-2 text-sm">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="min-w-0">
+                      <span className="font-medium">Until {formatTimeOfDay(new Date(o.estimatedEndAt))}</span>
+                      <span className="text-muted"> · {DECISION_LABEL[o.status]}</span>
+                    </span>
+                    <span className="shrink-0 font-semibold tabular-nums text-amber-700">
+                      {o.overtimeMs == null ? "No shift" : formatMinutes(o.overtimeMs)}
+                    </span>
+                  </div>
+                  <span className="text-xs text-muted">Reason: {o.reason}</span>
+                  {o.workSummary ? <span className="text-xs text-muted">Summary: {o.workSummary}</span> : null}
+                </div>
+              ))}
+            </div>
+          )}
 
           {selectedMeetings.length > 0 && (
             <div className="flex flex-col gap-1.5">
