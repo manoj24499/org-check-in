@@ -12,9 +12,9 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: { default: "Inzivo", template: "%s | Inzivo" },
-  description: "Internal employee check-in / check-out system",
-  applicationName: "Inzivo",
+  title: { default: "Trawos", template: "%s | Trawos" },
+  description: "Trawos: Track Work Status. Employee check-in, attendance and work hours.",
+  applicationName: "Trawos",
 };
 
 export default function RootLayout({

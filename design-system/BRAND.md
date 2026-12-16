@@ -1,7 +1,7 @@
-# Inzivo brand & design system
+# Trawos brand & design system
 
-This is the canonical design system for **Inzivo**, the employee check-in /
-attendance platform. It's sourced directly from the shipped "Inzivo
+This is the canonical design system for **Trawos**, the employee check-in /
+attendance platform. It's sourced directly from the shipped "Trawos
 Redesign" mobile theme (`Native/checkin-app/src/theme/`), the design system
 with the most deliberate, documented decisions behind it.
 
@@ -16,14 +16,15 @@ reconciling the web app as a separate, explicit task.
 
 ## Identity
 
-- **Name:** Inzivo
-- **Mark:** the "Z-gate" — a top bar, a bottom bar, and an orange diagonal
-  stroke connecting them (see [logo.svg](logo.svg)). The bars render in
-  `textPrimary`/`currentColor` (adapts to light/dark), the diagonal is
-  always the brand orange.
+- **Name:** Trawos
+- **Mark:** the "Slant T" — a top bar and an orange stem leaning under it
+  (T for Trawos, "Track Work Status"; see [logo.svg](logo.svg)). It replaced
+  the Inzivo "Z-gate" on 16 Dec 2026 in the same 16–88 box. The bar renders in
+  `textPrimary`/`currentColor` (adapts to light/dark; white on the orange app
+  icon), the stem is always the brand orange (dark on the app icon).
 - **Animated build-in** (web only, `components/Logo.tsx` + `app/globals.css`):
-  top bar slides in from the left, the diagonal wipes into view top-to-bottom,
-  the bottom bar slides in from the right — ~1.1s, plays once, holds its
+  top bar slides in from the left, the stem wipes into view top-to-bottom —
+  ~1.1s, plays once, holds its
   settled state. Reserved for genuine once-per-view moments (a page hero),
   never for elements that remount often (headers/nav use the static mark).
 - **Voice:** internal operational tool, not consumer-facing. Copy should be
@@ -101,9 +102,9 @@ Minimum tap target height: 50px.
 ## Files in this folder
 
 - [tokens.json](tokens.json) — raw token values, language-agnostic
-- [tokens.css](tokens.css) — CSS custom properties (`--inzivo-*`) for the web app
+- [tokens.css](tokens.css) — CSS custom properties (`--trawos-*`) for the web app
 - [tokens.ts](tokens.ts) — TypeScript module, mirrors the mobile theme's shape
-- [logo.svg](logo.svg) — static Z-gate mark
+- [logo.svg](logo.svg) — static Slant T mark
 - [components/reference.html](components/reference.html) — visual reference sheet: buttons, cards, badges, inputs, typography scale, color swatches, rendered from the tokens above
 
 ## Do / don't

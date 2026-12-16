@@ -16,10 +16,10 @@ interface LogoProps {
 }
 
 /**
- * The Inzivo "Z-gate" mark: a top bar, a bottom bar, and an orange diagonal
- * stroke between them. Imported from the "Inzivo Z-gate — Animated" Claude
- * Design project; see app/globals.css for the logo-top/logo-bottom/logo-wipe
- * keyframes this uses in "animated" mode.
+ * The Trawos "Slant T" mark: a top bar and an orange stem leaning under it
+ * (T for Trawos, "Track Work Status"; it replaced the Inzivo "Z-gate" on 16 Dec
+ * 2026, same 16–88 box and colours). See app/globals.css for the logo-top /
+ * logo-wipe keyframes this uses in "animated" mode.
  */
 export function Logo({ variant = "static", size = 24, className }: LogoProps) {
   const clipId = useId();
@@ -33,7 +33,7 @@ export function Logo({ variant = "static", size = 24, className }: LogoProps) {
       fill="none"
       className={className}
       role="img"
-      aria-label="Inzivo"
+      aria-label="Trawos"
     >
       {animated && (
         <defs>
@@ -63,22 +63,9 @@ export function Logo({ variant = "static", size = 24, className }: LogoProps) {
         }
       />
       <path
-        d="M88 16 L38 88 H16 L66 16 Z"
+        d="M62 30 L50 88 H36 L48 30 Z"
         className="fill-primary"
         clipPath={animated ? `url(#${clipId})` : undefined}
-      />
-      <rect
-        x={16}
-        y={74}
-        width={72}
-        height={14}
-        fill="currentColor"
-        className={animated ? "logo-anim-bottom" : undefined}
-        style={
-          animated
-            ? { opacity: 0, transform: "translateX(70px)", animation: "logo-bottom 1.1s cubic-bezier(0.2,0.8,0.2,1) 1 forwards" }
-            : undefined
-        }
       />
     </svg>
   );

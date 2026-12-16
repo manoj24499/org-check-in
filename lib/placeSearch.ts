@@ -2,7 +2,7 @@
 // of candidate places with coordinates. OpenRouteService's search (same key as routing) first,
 // Nominatim as the fallback. Both are shared public services, so requests are spaced out and cached.
 
-const USER_AGENT = "InzivoCheckin-AdminPanel/1.0";
+const USER_AGENT = "TrawosCheckin-AdminPanel/1.0";
 const TIMEOUT_MS = 8000;
 const CACHE_TTL_MS = 60 * 60 * 1000;
 const MAX_CACHE = 300;

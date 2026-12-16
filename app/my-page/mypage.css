@@ -1,4 +1,4 @@
-/* My Page (employee) — light theme from the Inzivo redesign. Everything is scoped under .mp so it can't leak. */
+/* My Page (employee) — light theme from the Trawos redesign. Everything is scoped under .mp so it can't leak. */
 .mp {
   --mp-page: #f5e1cc;
   --mp-bg: #fbf9f7;

@@ -1,7 +1,7 @@
 /**
- * Inzivo design tokens — TypeScript module.
+ * Trawos design tokens — TypeScript module.
  * Mirrors Native/checkin-app/src/theme/{colors,typography,spacing}.ts
- * (the canonical "Inzivo Redesign" mobile theme) for use by the web
+ * (the canonical "Trawos Redesign" mobile theme) for use by the web
  * app or any other TS consumer. See BRAND.md for usage guidance.
  */
 

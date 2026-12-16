@@ -66,7 +66,7 @@ export async function createPlanChangeCheckout(params: {
       ref: checkout.publicRef,
       amountPaise: quote.amountPaise,
       currency: quote.currency,
-      description: `Inzivo plan change — ${quote.planId} plan, ${quote.seats} seats (${quote.billingCycle})`,
+      description: `Trawos plan change — ${quote.planId} plan, ${quote.seats} seats (${quote.billingCycle})`,
       customer: { name: params.requestedByName, email: params.requestedByEmail },
       successUrl: `${APP_BASE_URL}/plans/complete?ref=${checkout.publicRef}`,
       cancelUrl: `${APP_BASE_URL}/plans/complete?ref=${checkout.publicRef}&cancelled=1`,

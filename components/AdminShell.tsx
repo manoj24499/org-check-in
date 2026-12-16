@@ -339,7 +339,7 @@ export default function AdminShell({
       <div className={`flex items-center gap-2.5 ${rail ? "pl-6" : ""}`}>
         <Logo variant="static" size={24} className="shrink-0 text-foreground" />
         <div className={`min-w-0 leading-tight ${fadeClass(rail)}`}>
-          <p className="text-[15px] font-medium tracking-[-0.02em] text-foreground">Inzivo</p>
+          <p className="text-[15px] font-medium tracking-[-0.02em] text-foreground">Trawos</p>
           <p className="truncate text-[11.5px] text-muted-2">{orgName ?? "Admin console"}</p>
         </div>
       </div>

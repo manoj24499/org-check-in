@@ -79,7 +79,7 @@ export async function GET(req: NextRequest) {
   const geocode = dayCount <= GEOCODE_MAX_DAYS;
 
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = "Inzivo";
+  workbook.creator = "Trawos";
   const summary = workbook.addWorksheet("Daily summary");
   const stops = workbook.addWorksheet("Logged stops");
   const detected = workbook.addWorksheet("Detected stops");

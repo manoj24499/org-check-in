@@ -1,4 +1,4 @@
-/* Admin preloader ("Opening admin console"): the Inzivo Z-gate builds itself on a light, warm dotted background. */
+/* Admin preloader ("Opening admin console"): the Trawos Slant T builds itself on a light, warm dotted background. */
 @keyframes ap-top { 0% { transform: translateX(-120%); } 22%, 84% { transform: translateX(0); opacity: 1; } 94%, 100% { transform: translateX(0); opacity: 0; } }
 @keyframes ap-bot { 0%, 8% { transform: translateX(120%); } 30%, 84% { transform: translateX(0); opacity: 1; } 94%, 100% { transform: translateX(0); opacity: 0; } }
 @keyframes ap-diag { 0%, 22% { clip-path: inset(0 0 100% 0); opacity: 1; } 52%, 84% { clip-path: inset(0 0 0 0); opacity: 1; } 94%, 100% { clip-path: inset(0 0 0 0); opacity: 0; } }

@@ -63,9 +63,9 @@ body {
   );
 }
 
-/* — Inzivo logo build-in — one-shot (not a loop): top bar slides in from the
-   left, the diagonal wipes into view top-to-bottom, the bottom bar slides in
-   from the right. Retimed from the source design's 3.2s demo loop down to
+/* — Trawos logo build-in — one-shot (not a loop): top bar slides in from the
+   left, the stem wipes into view top-to-bottom. (logo-bottom is left over from
+   the Z-gate mark's bottom bar; nothing uses it now.) Retimed from the source design's 3.2s demo loop down to
    ~1.1s ("roughly one second of build" per the design's own copy) and
    truncated to hold its settled state instead of fading back out, since
    these instances live in places a user can linger (page headers, hero)

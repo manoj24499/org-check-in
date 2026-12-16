@@ -562,3 +562,16 @@ Both are My Page look-and-feel only: no API, database or check-in rule changed.
   `scripts/backfill-permission-pauses.ts` (dry run by default, `--apply`).
   The "Not started" label now says "Not started yet", "Not paused yet" or "Outside work time" (`notPaused` on
   `DayPermission`; `components/AttendanceCalendar.tsx`, `components/mypage/MyPageTabs.tsx`).
+- **Renamed Inzivo → Trawos** ("Track Work Status", trawos.com) across the web app: browser titles and app name
+  (`app/layout.tsx`, new description), home/login/admin/My Page headers, preloaders, admin tour, kiosk text, push
+  text, payment descriptions, Excel export creator, map User-Agents, email subjects and bodies, design-system docs
+  and tokens (`--inzivo-*` → `--trawos-*`, used only inside `design-system/`), DOCUMENTATION. Left as they are on
+  purpose: the `reports/` PDF file names, the `inzivo-website` marketing-site folder name, past changelog entries.
+  Still to do by hand: the logo is the "Z" of Inzivo, and `lib/emailAssets/hero-*.jpg` show "Inzivo" in the
+  picture; the domain (DNS, Vercel, `NEXTAUTH_URL`, `EMAIL_FROM`) is deployment settings, not code.
+- **New logo: the Trawos "Slant T"** (top bar + orange stem leaning under it), replacing the Inzivo "Z-gate" in the
+  same 16–88 box. `components/Logo.tsx` (static and animated; the bottom bar is gone), `components/AdminPreloader.tsx`,
+  `components/EmployeePreloader.tsx`, `app/icon.svg`, `app/favicon.ico` (was still the default Vercel triangle; now
+  the T on a dark rounded tile, 16/32/48/256 px), `design-system/logo.svg`, `design-system/components/reference.html`,
+  `design-system/BRAND.md`, README, DOCUMENTATION. Email headers `lib/emailAssets/hero-activation.jpg` and
+  `hero-reset.jpg`: the orange tile now holds the T and the word reads "Trawos".

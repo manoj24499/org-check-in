@@ -14,7 +14,7 @@ export default function EmployeePreloader() {
         <div className="ep-rp" style={{ animationDelay: "0s" }} />
         <div className="ep-rp" style={{ animationDelay: "1.2s" }} />
         <div className="ep-rp" style={{ animationDelay: "2.4s" }} />
-        <svg className="ep-lg" width="200" height="200" viewBox="16 16 72 72" fill="none" role="img" aria-label="Inzivo logo">
+        <svg className="ep-lg" width="200" height="200" viewBox="16 16 72 72" fill="none" role="img" aria-label="Trawos logo">
           <defs>
             <clipPath id="ep-zc">
               <rect x="16" y="16" width="72" height="72" />
@@ -27,13 +27,11 @@ export default function EmployeePreloader() {
           </defs>
           <g opacity=".1" fill="#1A1512">
             <rect x="16" y="16" width="72" height="14" />
-            <path d="M88 16 L38 88 H16 L66 16 Z" />
-            <rect x="16" y="74" width="72" height="14" />
+            <path d="M62 30 L50 88 H36 L48 30 Z" />
           </g>
           <g clipPath="url(#ep-zc)">
             <rect className="ep-lt" x="16" y="16" width="72" height="14" fill="#1A1512" />
-            <path className="ep-ld" d="M88 16 L38 88 H16 L66 16 Z" fill="#EF6C00" />
-            <rect className="ep-lb" x="16" y="74" width="72" height="14" fill="#1A1512" />
+            <path className="ep-ld" d="M62 30 L50 88 H36 L48 30 Z" fill="#EF6C00" />
             <rect className="ep-sh" x="16" y="10" width="22" height="84" fill="url(#ep-shg)" />
           </g>
         </svg>
