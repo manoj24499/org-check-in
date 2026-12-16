@@ -17,6 +17,9 @@ export default async function AdminLoginPage({
         eyebrow="Admin sign-in"
         heading="Admin login"
         subtext="Restricted to workspace administrators."
+        // "Get started" → /plans → /register: the way to create a new organization, now that the home page's
+        // Admin login comes here directly instead of through the /login picker.
+        showRegisterLink
       />
     </AuthSplit>
   );

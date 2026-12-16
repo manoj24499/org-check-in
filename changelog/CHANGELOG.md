@@ -496,3 +496,7 @@ Both are My Page look-and-feel only: no API, database or check-in rule changed.
 - **Home page overlap.** The feature chips under the buttons overlapped the Step cards on laptop screens,
   because the page was locked to the window height. The page now grows when it needs to, the description is
   back to two lines, and there is a small gap above the steps. File: `app/page.tsx`.
+- **Create organization link back on the admin sign-in.** After the home page's "Admin login" started going
+  straight to `/login/admin`, the "New organization? Register here" link (only on the `/login` picker) was no
+  longer reachable from the home page. `/login/admin` now shows "Don't have a workspace yet? Get started"
+  (→ `/plans` → `/register`). File: `app/login/admin/page.tsx`.
