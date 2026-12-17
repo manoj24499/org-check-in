@@ -575,3 +575,15 @@ Both are My Page look-and-feel only: no API, database or check-in rule changed.
   the T on a dark rounded tile, 16/32/48/256 px), `design-system/logo.svg`, `design-system/components/reference.html`,
   `design-system/BRAND.md`, README, DOCUMENTATION. Email headers `lib/emailAssets/hero-activation.jpg` and
   `hero-reset.jpg`: the orange tile now holds the T and the word reads "Trawos".
+
+## 2026-12-17
+
+- **New Trawos logo**, replacing the "Slant T" of 16 Dec: the T is two pairs of parallel tracks meeting in one stem,
+  and the "o" is a circle split in two. The logo now spells the name, so the typed "Trawos" beside it is gone.
+  `components/Logo.tsx` (`Wordmark` = full logo, `Logo` = the T alone, solid at 32px and below; build-in is now
+  `logo-draw` in `app/globals.css`), new `components/logoPaths.ts` (outlines), `app/page.tsx`, `components/AuthShell.tsx`,
+  `components/AuthSplit.tsx`, `components/AdminShell.tsx` (letters fade out when the sidebar collapses),
+  `components/mypage/MyPageSidebar.tsx`, `app/my-page/mypage.css`, both preloaders and their CSS, `app/icon.svg`,
+  `app/favicon.ico`, email headers (`lib/emailAssets/hero-*.jpg` and `lib/emailAssets.ts`), `design-system/` (new
+  `wordmark.svg`). Master files: `../trawos-logo/`. The same logo is in the phone app and the marketing site.
+- Docs: `DOCUMENTATION.md` (components table, design-system files), `design-system/BRAND.md`.

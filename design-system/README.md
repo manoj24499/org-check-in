@@ -7,5 +7,6 @@ mobile theme. Start with [BRAND.md](BRAND.md).
 - [tokens.json](tokens.json) — raw tokens, language-agnostic
 - [tokens.css](tokens.css) — CSS custom properties for the web app
 - [tokens.ts](tokens.ts) — TypeScript module
-- [logo.svg](logo.svg) — static Slant T mark
+- [logo.svg](logo.svg) — the T on its own
+- [wordmark.svg](wordmark.svg) — the full "Trawos" logo
 - [components/reference.html](components/reference.html) — open in a browser for a live visual reference (buttons, cards, badges, inputs, type scale, color swatches)

@@ -1,4 +1,5 @@
 import { Space_Grotesk } from "next/font/google";
+import { MARK_VIEWBOX, TRACKS } from "./logoPaths";
 import "./employee-preloader.css";
 
 const grotesk = Space_Grotesk({ subsets: ["latin"], weight: ["600"] });
@@ -14,10 +15,10 @@ export default function EmployeePreloader() {
         <div className="ep-rp" style={{ animationDelay: "0s" }} />
         <div className="ep-rp" style={{ animationDelay: "1.2s" }} />
         <div className="ep-rp" style={{ animationDelay: "2.4s" }} />
-        <svg className="ep-lg" width="200" height="200" viewBox="16 16 72 72" fill="none" role="img" aria-label="Trawos logo">
+        <svg className="ep-lg" width="200" height="200" viewBox={MARK_VIEWBOX} fill="none" role="img" aria-label="Trawos logo">
           <defs>
             <clipPath id="ep-zc">
-              <rect x="16" y="16" width="72" height="72" />
+              <path d={TRACKS.left + TRACKS.right} />
             </clipPath>
             <linearGradient id="ep-shg" x1="0" y1="0" x2="1" y2="0">
               <stop offset="0" stopColor="#fff" stopOpacity="0" />
@@ -26,13 +27,12 @@ export default function EmployeePreloader() {
             </linearGradient>
           </defs>
           <g opacity=".1" fill="#1A1512">
-            <rect x="16" y="16" width="72" height="14" />
-            <path d="M62 30 L50 88 H36 L48 30 Z" />
+            <path d={TRACKS.left + TRACKS.right} />
           </g>
           <g clipPath="url(#ep-zc)">
-            <rect className="ep-lt" x="16" y="16" width="72" height="14" fill="#1A1512" />
-            <path className="ep-ld" d="M62 30 L50 88 H36 L48 30 Z" fill="#EF6C00" />
-            <rect className="ep-sh" x="16" y="10" width="22" height="84" fill="url(#ep-shg)" />
+            <path className="ep-ll" d={TRACKS.left} fill="#1A1512" />
+            <path className="ep-lr" d={TRACKS.right} fill="#EF6C00" />
+            <rect className="ep-sh" x="6" y="0" width="33" height="126" fill="url(#ep-shg)" />
           </g>
         </svg>
       </div>

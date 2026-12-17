@@ -29,7 +29,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { Logo } from "./Logo";
+import { Wordmark } from "./Logo";
 import ThemeToggle from "./ThemeToggle";
 import AdminTour, { TOUR_START_EVENT } from "./AdminTour";
 import { COUNTS_REFRESH_EVENT } from "./adminCountsEvent";
@@ -336,12 +336,14 @@ export default function AdminShell({
 
   function renderBrand(rail: boolean) {
     return (
-      <div className={`flex items-center gap-2.5 ${rail ? "pl-6" : ""}`}>
-        <Logo variant="static" size={24} className="shrink-0 text-foreground" />
-        <div className={`min-w-0 leading-tight ${fadeClass(rail)}`}>
-          <p className="text-[15px] font-medium tracking-[-0.02em] text-foreground">Trawos</p>
-          <p className="truncate text-[11.5px] text-muted-2">{orgName ?? "Admin console"}</p>
-        </div>
+      // Collapsed, only the T shows, so it moves down to sit in the middle of the header.
+      <div
+        className={`flex min-w-0 flex-col gap-1 ${rail ? "pl-6 transition-transform duration-300 ease-out" : ""} ${
+          rail && !railOpen ? "translate-y-[9px]" : ""
+        }`}
+      >
+        <Wordmark height={24} className="text-foreground" lettersClassName={fadeClass(rail)} />
+        <p className={`truncate text-[11.5px] leading-[14px] text-muted-2 ${fadeClass(rail)}`}>{orgName ?? "Admin console"}</p>
       </div>
     );
   }

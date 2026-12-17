@@ -4,7 +4,7 @@ import type { NextConfig } from "next";
 // trade-off: Next.js's App Router streams React Server Component payloads
 // via inline `<script>` tags it injects itself (the `self.__next_f.push(...)`
 // pattern), and this app uses inline `style={{...}}` props in a few
-// components (the Leaflet map wrappers, Logo.tsx) — a strict CSP without
+// components (such as the Leaflet map wrappers) — a strict CSP without
 // this would break hydration/streaming and those inline styles. Closing
 // this fully needs a per-request nonce threaded through middleware (Next's
 // documented pattern), which is a larger, separate change; everything else

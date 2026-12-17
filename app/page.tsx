@@ -10,7 +10,7 @@ import {
   ShieldCheck,
   User,
 } from "lucide-react";
-import { Logo } from "@/components/Logo";
+import { Wordmark } from "@/components/Logo";
 
 const FEATURES = [
   { icon: Camera, label: "Presence photo" },
@@ -64,10 +64,7 @@ export default function HomePage() {
       />
 
       <header className="relative mx-auto flex h-14 w-full max-w-6xl shrink-0 items-center gap-2.5 px-6 sm:px-9">
-        <Logo variant="animated" size={24} className="text-foreground" />
-        <span className="text-[13px] font-semibold uppercase tracking-[0.14em] text-foreground">
-          Trawos
-        </span>
+        <Wordmark variant="animated" height={28} className="text-foreground" />
         <span className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-2 px-3 py-1 text-[12px] text-muted">
           <ShieldCheck className="h-3.5 w-3.5 text-primary" />
           Internal use only

@@ -1,72 +1,77 @@
-"use client";
+import { LETTERS, MARK_VIEWBOX, O_RIGHT, TRACKS, TRACKS_SMALL, WORDMARK_RATIO, WORDMARK_VIEWBOX } from "./logoPaths";
 
-import { useId } from "react";
+/**
+ * "animated" plays the one-shot build-in once on mount and holds its settled
+ * state: use only for genuine once-per-view moments (the home page hero).
+ * "static" (default) renders the settled logo directly: use anywhere that
+ * remounts often (page headers/nav), where replaying it would be distracting.
+ */
+type Variant = "animated" | "static";
 
-interface LogoProps {
-  /**
-   * "animated" plays the one-shot build-in once on mount and holds its
-   * settled state — use only for genuine once-per-view moments (the home
-   * page hero). "static" (default) renders the settled mark directly with
-   * no animation — use anywhere that remounts often (page headers/nav),
-   * where replaying the build-in on every navigation would be distracting.
-   */
-  variant?: "animated" | "static";
-  size?: number;
-  className?: string;
+function Tracks({ small = false, animated = false }: { small?: boolean; animated?: boolean }) {
+  const shape = small ? TRACKS_SMALL : TRACKS;
+  return (
+    <>
+      <path d={shape.left} fill="currentColor" className={animated ? "logo-anim-left" : undefined} />
+      <path d={shape.right} className={animated ? "fill-primary logo-anim-right" : "fill-primary"} />
+    </>
+  );
 }
 
 /**
- * The Trawos "Slant T" mark: a top bar and an orange stem leaning under it
- * (T for Trawos, "Track Work Status"; it replaced the Inzivo "Z-gate" on 16 Dec
- * 2026, same 16–88 box and colours). See app/globals.css for the logo-top /
- * logo-wipe keyframes this uses in "animated" mode.
+ * The Trawos T on its own (it replaced the "Slant T" on 17 Dec 2026). At 32px
+ * and below it switches to the solid small version by itself. The build-in
+ * keyframes are in app/globals.css (logo-draw).
  */
-export function Logo({ variant = "static", size = 24, className }: LogoProps) {
-  const clipId = useId();
-  const animated = variant === "animated";
+export function Logo({
+  variant = "static",
+  size = 24,
+  className,
+}: {
+  variant?: Variant;
+  size?: number;
+  className?: string;
+}) {
+  return (
+    <svg width={size} height={size} viewBox={MARK_VIEWBOX} fill="none" className={className} role="img" aria-label="Trawos">
+      <Tracks small={size <= 32} animated={variant === "animated"} />
+    </svg>
+  );
+}
 
+/**
+ * The full "Trawos" logo: the T is its first letter, so never put `Logo` or the
+ * word "Trawos" beside it. `lettersClassName` styles everything after the T
+ * (the admin sidebar fades it out when it collapses to a rail).
+ */
+export function Wordmark({
+  variant = "static",
+  height = 28,
+  className = "",
+  lettersClassName,
+}: {
+  variant?: Variant;
+  height?: number;
+  className?: string;
+  lettersClassName?: string;
+}) {
   return (
     <svg
-      width={size}
-      height={size}
-      viewBox="0 0 104 104"
+      width={Math.round(height * WORDMARK_RATIO)}
+      height={height}
+      viewBox={WORDMARK_VIEWBOX}
       fill="none"
-      className={className}
+      className={`shrink-0 ${className}`}
       role="img"
       aria-label="Trawos"
     >
-      {animated && (
-        <defs>
-          <clipPath id={clipId} clipPathUnits="userSpaceOnUse">
-            <rect
-              x={0}
-              y={-104}
-              width={104}
-              height={104}
-              className="logo-anim-wipe"
-              style={{ transform: "translateY(0)", animation: "logo-wipe 1.1s cubic-bezier(0.22,0.7,0.2,1) 1 forwards" }}
-            />
-          </clipPath>
-        </defs>
-      )}
-      <rect
-        x={16}
-        y={16}
-        width={72}
-        height={14}
-        fill="currentColor"
-        className={animated ? "logo-anim-top" : undefined}
-        style={
-          animated
-            ? { opacity: 0, transform: "translateX(-70px)", animation: "logo-top 1.1s cubic-bezier(0.2,0.8,0.2,1) 1 forwards" }
-            : undefined
-        }
-      />
-      <path
-        d="M62 30 L50 88 H36 L48 30 Z"
-        className="fill-primary"
-        clipPath={animated ? `url(#${clipId})` : undefined}
-      />
+      <Tracks animated={variant === "animated"} />
+      <g className={lettersClassName}>
+        {LETTERS.map((letter) => (
+          <path key={letter.x} transform={`translate(${letter.x} 0)`} d={letter.d} fill="currentColor" />
+        ))}
+        <path transform={`translate(${O_RIGHT.x} 0)`} d={O_RIGHT.d} className="fill-primary" />
+      </g>
     </svg>
   );
 }

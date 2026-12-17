@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Camera, Check, MapPin, Navigation, ShieldCheck } from "lucide-react";
-import { Logo } from "@/components/Logo";
+import { Wordmark } from "@/components/Logo";
 
 /**
  * Shared frame for the standalone auth pages (forgot / reset password): a
@@ -92,9 +92,8 @@ export default function AuthShell({ children }: { children: ReactNode }) {
       <Backdrop />
       <div className="relative z-10 w-full max-w-[440px]">
         <div className="flex flex-col rounded-lg border border-border bg-surface-2/85 p-7 shadow-[0_30px_70px_-30px_rgba(41,43,49,0.35)] backdrop-blur-xl sm:p-9">
-          <div className="flex items-center gap-3 text-foreground">
-            <Logo variant="animated" size={32} />
-            <span className="text-xl font-medium tracking-[-0.03em]">Trawos</span>
+          <div className="text-foreground">
+            <Wordmark variant="animated" height={36} />
           </div>
           {children}
         </div>

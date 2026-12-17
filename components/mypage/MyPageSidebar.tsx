@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { signOutEmployee } from "@/lib/employeeSession";
 import { CalendarDays, ChartPie, Clock, Home, LogOut } from "lucide-react";
-import { Logo } from "@/components/Logo";
+import { Wordmark } from "@/components/Logo";
 import ChangePinButton from "@/components/ChangePinButton";
 import MyPageThemeToggle from "@/components/mypage/MyPageThemeToggle";
 
@@ -74,8 +74,7 @@ export default function MyPageSidebar({ name, initials, employeeCode }: { name: 
     <div className="side-wrap">
       <aside className="side" aria-label="Sidebar">
         <div className="side-brand">
-          <Logo variant="static" size={22} className="text-foreground" />
-          <span>Trawos</span>
+          <Wordmark height={28} className="text-foreground" />
         </div>
 
         <div className="side-profile">
