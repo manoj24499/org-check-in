@@ -587,3 +587,11 @@ Both are My Page look-and-feel only: no API, database or check-in rule changed.
   `app/favicon.ico`, email headers (`lib/emailAssets/hero-*.jpg` and `lib/emailAssets.ts`), `design-system/` (new
   `wordmark.svg`). Master files: `../trawos-logo/`. The same logo is in the phone app and the marketing site.
 - Docs: `DOCUMENTATION.md` (components table, design-system files), `design-system/BRAND.md`.
+- **Home page visual redesign (trawos.com).** Same text, same sections, same two links (`/login/employee`,
+  `/login/admin`); only the look changed. Hairline page frame and header, large Inter Tight headline ("Check out."
+  muted, "That's it." in orange with a drawn underline), mono labels (Geist Mono), dark Employee login button with an
+  orange arrow tile, outline Admin login, feature row split by hairlines instead of pills. The kiosk picture is now one
+  dark check-in panel (scanner arc, PIN dots, the three checks as a list, result) instead of a card with floating
+  chips. The three steps are one timeline with an animated orange track (vertical on phones). New CSS: `.lp-dots`,
+  `.lp-underline`, `.lp-spin`, `.lp-viewfinder`, `.lp-track` (all off under reduced motion); existing `lp-*` kept.
+  Files: `app/page.tsx`, `app/globals.css`. Checked from a static render at 1366×768 and 375×812.

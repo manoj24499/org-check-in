@@ -459,7 +459,30 @@ html[data-admin-theme="dark"] .admin-root input[type="month"] { color-scheme: da
   mask-image: radial-gradient(ellipse at 72% 45%, #000 0, transparent 70%);
 }
 
+/* Home page redesign (17 Dec 2026): dot field, "That's it." underline, scanner arc, viewfinder grid, step track. */
+.lp-dots {
+  background-image: radial-gradient(rgba(17, 18, 20, 0.11) 1px, transparent 1.2px);
+  background-size: 22px 22px;
+  -webkit-mask-image: radial-gradient(ellipse 60% 55% at 74% 34%, #000 0, transparent 72%);
+  mask-image: radial-gradient(ellipse 60% 55% at 74% 34%, #000 0, transparent 72%);
+}
+@keyframes lp-underline { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.lp-underline { animation: lp-underline 900ms cubic-bezier(0.2, 0.8, 0.2, 1) 500ms backwards; }
+@keyframes lp-spin { to { transform: rotate(360deg); } }
+.lp-spin { animation: lp-spin 2.4s linear infinite; }
+.lp-viewfinder {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+@keyframes lp-track { from { transform: scale(0, 1); } to { transform: scale(1, 1); } }
+@keyframes lp-track-y { from { transform: scale(1, 0); } to { transform: scale(1, 1); } }
+.lp-track { animation: lp-track-y 1400ms cubic-bezier(0.65, 0, 0.35, 1) 700ms backwards; }
+@media (min-width: 768px) { .lp-track { animation-name: lp-track; } }
+
 @media (prefers-reduced-motion: reduce) {
-  .lp-rise, .lp-float, .lp-ring::after, .lp-scan, .lp-result, .lp-dot { animation: none !important; }
+  .lp-rise, .lp-float, .lp-ring::after, .lp-scan, .lp-result, .lp-dot,
+  .lp-underline, .lp-spin, .lp-track { animation: none !important; }
   .lp-dot { background: var(--color-primary); border-color: var(--color-primary); }
 }
