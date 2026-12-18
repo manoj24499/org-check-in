@@ -113,7 +113,7 @@
   padding: 24px 16px; background: var(--mp-side); backdrop-filter: blur(10px); border-right: 1px solid var(--mp-border);
   display: flex; flex-direction: column; gap: 20px;
 }
-.mp .side-brand { display: flex; align-items: center; gap: 10px; padding: 0 8px; height: 32px; flex-shrink: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+.mp .side-brand { display: flex; align-items: center; padding: 0 8px; height: 32px; flex-shrink: 0; }
 .mp .side-profile { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 12px; background: var(--mp-primary-muted); border: 1px solid var(--mp-border); flex-shrink: 0; }
 .mp .side-avatar { width: 44px; height: 44px; flex-shrink: 0; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-weight: 700; background: var(--mp-solid); color: var(--mp-primary-dark); box-shadow: 0 0 0 2px var(--mp-primary); }
 .mp .side-nav { display: flex; flex-direction: column; gap: 4px; flex-grow: 1; }
@@ -354,7 +354,6 @@ html.mp-theme-fade .mp *::after {
 /* Sidebar polish (desktop only): gradient profile card, pill nav with an orange active state. */
 @media (min-width: 901px) {
   .mp .side { padding: 24px 16px 20px; gap: 22px; background: linear-gradient(180deg, var(--mp-side) 0%, color-mix(in srgb, #ef6c00 6%, var(--mp-side)) 100%); box-shadow: 4px 0 24px rgba(26, 21, 18, 0.04); }
-  .mp .side-brand { font-size: 22px; }
   .mp .side-profile { position: relative; overflow: hidden; padding: 14px; border-radius: 20px; border: none; background: linear-gradient(135deg, #ef6c00 0%, #ff8f2e 60%, #ffb347 100%); color: #fff; box-shadow: 0 10px 22px rgba(239, 108, 0, 0.28); }
   .mp .side-profile::after { content: ""; position: absolute; right: -28px; top: -28px; width: 90px; height: 90px; border-radius: 999px; background: rgba(255, 255, 255, 0.16); }
   .mp .side-profile .sub { color: rgba(255, 255, 255, 0.85); }

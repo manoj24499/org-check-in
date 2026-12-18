@@ -562,3 +562,36 @@ Both are My Page look-and-feel only: no API, database or check-in rule changed.
   `scripts/backfill-permission-pauses.ts` (dry run by default, `--apply`).
   The "Not started" label now says "Not started yet", "Not paused yet" or "Outside work time" (`notPaused` on
   `DayPermission`; `components/AttendanceCalendar.tsx`, `components/mypage/MyPageTabs.tsx`).
+- **Renamed Inzivo → Trawos** ("Track Work Status", trawos.com) across the web app: browser titles and app name
+  (`app/layout.tsx`, new description), home/login/admin/My Page headers, preloaders, admin tour, kiosk text, push
+  text, payment descriptions, Excel export creator, map User-Agents, email subjects and bodies, design-system docs
+  and tokens (`--inzivo-*` → `--trawos-*`, used only inside `design-system/`), DOCUMENTATION. Left as they are on
+  purpose: the `reports/` PDF file names, the `inzivo-website` marketing-site folder name, past changelog entries.
+  Still to do by hand: the logo is the "Z" of Inzivo, and `lib/emailAssets/hero-*.jpg` show "Inzivo" in the
+  picture; the domain (DNS, Vercel, `NEXTAUTH_URL`, `EMAIL_FROM`) is deployment settings, not code.
+- **New logo: the Trawos "Slant T"** (top bar + orange stem leaning under it), replacing the Inzivo "Z-gate" in the
+  same 16–88 box. `components/Logo.tsx` (static and animated; the bottom bar is gone), `components/AdminPreloader.tsx`,
+  `components/EmployeePreloader.tsx`, `app/icon.svg`, `app/favicon.ico` (was still the default Vercel triangle; now
+  the T on a dark rounded tile, 16/32/48/256 px), `design-system/logo.svg`, `design-system/components/reference.html`,
+  `design-system/BRAND.md`, README, DOCUMENTATION. Email headers `lib/emailAssets/hero-activation.jpg` and
+  `hero-reset.jpg`: the orange tile now holds the T and the word reads "Trawos".
+
+## 2026-12-17
+
+- **New Trawos logo**, replacing the "Slant T" of 16 Dec: the T is two pairs of parallel tracks meeting in one stem,
+  and the "o" is a circle split in two. The logo now spells the name, so the typed "Trawos" beside it is gone.
+  `components/Logo.tsx` (`Wordmark` = full logo, `Logo` = the T alone, solid at 32px and below; build-in is now
+  `logo-draw` in `app/globals.css`), new `components/logoPaths.ts` (outlines), `app/page.tsx`, `components/AuthShell.tsx`,
+  `components/AuthSplit.tsx`, `components/AdminShell.tsx` (letters fade out when the sidebar collapses),
+  `components/mypage/MyPageSidebar.tsx`, `app/my-page/mypage.css`, both preloaders and their CSS, `app/icon.svg`,
+  `app/favicon.ico`, email headers (`lib/emailAssets/hero-*.jpg` and `lib/emailAssets.ts`), `design-system/` (new
+  `wordmark.svg`). Master files: `../trawos-logo/`. The same logo is in the phone app and the marketing site.
+- Docs: `DOCUMENTATION.md` (components table, design-system files), `design-system/BRAND.md`.
+- **Home page visual redesign (trawos.com).** Same text, same sections, same two links (`/login/employee`,
+  `/login/admin`); only the look changed. Hairline page frame and header, large Inter Tight headline ("Check out."
+  muted, "That's it." in orange with a drawn underline), mono labels (Geist Mono), dark Employee login button with an
+  orange arrow tile, outline Admin login, feature row split by hairlines instead of pills. The kiosk picture is now one
+  dark check-in panel (scanner arc, PIN dots, the three checks as a list, result) instead of a card with floating
+  chips. The three steps are one timeline with an animated orange track (vertical on phones). New CSS: `.lp-dots`,
+  `.lp-underline`, `.lp-spin`, `.lp-viewfinder`, `.lp-track` (all off under reduced motion); existing `lp-*` kept.
+  Files: `app/page.tsx`, `app/globals.css`. Checked from a static render at 1366×768 and 375×812.

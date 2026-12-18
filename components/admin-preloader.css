@@ -1,7 +1,13 @@
+<<<<<<< HEAD
 /* Admin preloader ("Opening admin console"): the Trawos Z-gate builds itself on a light, warm dotted background. */
 @keyframes ap-top { 0% { transform: translateX(-120%); } 22%, 84% { transform: translateX(0); opacity: 1; } 94%, 100% { transform: translateX(0); opacity: 0; } }
 @keyframes ap-bot { 0%, 8% { transform: translateX(120%); } 30%, 84% { transform: translateX(0); opacity: 1; } 94%, 100% { transform: translateX(0); opacity: 0; } }
 @keyframes ap-diag { 0%, 22% { clip-path: inset(0 0 100% 0); opacity: 1; } 52%, 84% { clip-path: inset(0 0 0 0); opacity: 1; } 94%, 100% { clip-path: inset(0 0 0 0); opacity: 0; } }
+=======
+/* Admin preloader ("Opening admin console"): the Trawos T draws itself, left track then right, on a light, warm dotted background. */
+@keyframes ap-left { 0% { clip-path: inset(0 0 100% 0); opacity: 1; } 32%, 84% { clip-path: inset(0 0 0 0); opacity: 1; } 94%, 100% { clip-path: inset(0 0 0 0); opacity: 0; } }
+@keyframes ap-right { 0%, 16% { clip-path: inset(0 0 100% 0); opacity: 1; } 50%, 84% { clip-path: inset(0 0 0 0); opacity: 1; } 94%, 100% { clip-path: inset(0 0 0 0); opacity: 0; } }
+>>>>>>> 9ada87acb60fb98eb32db8f044d47fd837d1c3f5
 @keyframes ap-shine { 0%, 54% { transform: translateX(-160%) skewX(-20deg); opacity: 0; } 58% { opacity: 0.9; } 74%, 100% { transform: translateX(260%) skewX(-20deg); opacity: 0; } }
 @keyframes ap-ripple { 0% { transform: scale(0.55); opacity: 0.55; } 100% { transform: scale(1.5); opacity: 0; } }
 @keyframes ap-lift { 0%, 50% { transform: translateY(0); } 58% { transform: translateY(-6px); } 68%, 100% { transform: translateY(0); } }
@@ -21,9 +27,8 @@
 .ap-mark { position: relative; width: 240px; height: 240px; flex: none; display: flex; align-items: center; justify-content: center; }
 .ap-rp { position: absolute; inset: 0; border-radius: 50%; border: 2px solid #ef6c00; opacity: 0; animation: ap-ripple 3.6s ease-out infinite; }
 .ap-lg { animation: ap-lift 3.6s ease-in-out infinite; overflow: hidden; }
-.ap-lt { animation: ap-top 3.6s cubic-bezier(0.7, 0, 0.2, 1) infinite; }
-.ap-lb { animation: ap-bot 3.6s cubic-bezier(0.7, 0, 0.2, 1) infinite; }
-.ap-ld { animation: ap-diag 3.6s cubic-bezier(0.7, 0, 0.2, 1) infinite; }
+.ap-ll { animation: ap-left 3.6s cubic-bezier(0.7, 0, 0.2, 1) infinite; }
+.ap-lr { animation: ap-right 3.6s cubic-bezier(0.7, 0, 0.2, 1) infinite; }
 .ap-sh { animation: ap-shine 3.6s ease-in-out infinite; }
 .ap-text { display: flex; flex-direction: column; align-items: center; gap: 16px; max-width: 100%; }
 .ap-title { margin: 0; font-size: 32px; font-weight: 600; letter-spacing: -0.01em; text-align: center; }
@@ -35,7 +40,7 @@
 .ap-live { width: 8px; height: 8px; border-radius: 50%; background: #ef6c00; animation: ap-blink 1.2s infinite; }
 @media (max-width: 480px) { .ap-tag { left: 16px; top: 20px; } .ap-mark { width: 200px; height: 200px; } .ap-mark svg { width: 160px; height: 160px; } .ap-title { font-size: 26px; } .ap-root { gap: 40px; } }
 @media (prefers-reduced-motion: reduce) {
-  .ap-rp, .ap-lg, .ap-lt, .ap-lb, .ap-ld, .ap-sh, .ap-m, .ap-bar, .ap-live, .ap-root { animation: none; }
+  .ap-rp, .ap-lg, .ap-ll, .ap-lr, .ap-sh, .ap-m, .ap-bar, .ap-live, .ap-root { animation: none; }
   .ap-rp, .ap-sh { display: none; }
   .ap-m:first-child { opacity: 1; }
   .ap-bar { transform: none; width: 60%; }

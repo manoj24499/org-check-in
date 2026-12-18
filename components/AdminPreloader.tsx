@@ -1,4 +1,5 @@
 import { Space_Grotesk } from "next/font/google";
+import { MARK_VIEWBOX, TRACKS } from "./logoPaths";
 import "./admin-preloader.css";
 
 const grotesk = Space_Grotesk({ subsets: ["latin"], weight: ["600"] });
@@ -13,10 +14,14 @@ export default function AdminPreloader() {
         <div className="ap-rp" style={{ animationDelay: "0s" }} />
         <div className="ap-rp" style={{ animationDelay: "1.2s" }} />
         <div className="ap-rp" style={{ animationDelay: "2.4s" }} />
+<<<<<<< HEAD
         <svg className="ap-lg" width="200" height="200" viewBox="16 16 72 72" fill="none" role="img" aria-label="Trawos logo">
+=======
+        <svg className="ap-lg" width="200" height="200" viewBox={MARK_VIEWBOX} fill="none" role="img" aria-label="Trawos logo">
+>>>>>>> 9ada87acb60fb98eb32db8f044d47fd837d1c3f5
           <defs>
             <clipPath id="ap-zc">
-              <rect x="16" y="16" width="72" height="72" />
+              <path d={TRACKS.left + TRACKS.right} />
             </clipPath>
             <linearGradient id="ap-shg" x1="0" y1="0" x2="1" y2="0">
               <stop offset="0" stopColor="#fff" stopOpacity="0" />
@@ -25,15 +30,12 @@ export default function AdminPreloader() {
             </linearGradient>
           </defs>
           <g opacity=".1" fill="#1A1512">
-            <rect x="16" y="16" width="72" height="14" />
-            <path d="M88 16 L38 88 H16 L66 16 Z" />
-            <rect x="16" y="74" width="72" height="14" />
+            <path d={TRACKS.left + TRACKS.right} />
           </g>
           <g clipPath="url(#ap-zc)">
-            <rect className="ap-lt" x="16" y="16" width="72" height="14" fill="#1A1512" />
-            <path className="ap-ld" d="M88 16 L38 88 H16 L66 16 Z" fill="#EF6C00" />
-            <rect className="ap-lb" x="16" y="74" width="72" height="14" fill="#1A1512" />
-            <rect className="ap-sh" x="16" y="10" width="22" height="84" fill="url(#ap-shg)" />
+            <path className="ap-ll" d={TRACKS.left} fill="#1A1512" />
+            <path className="ap-lr" d={TRACKS.right} fill="#EF6C00" />
+            <rect className="ap-sh" x="6" y="0" width="33" height="126" fill="url(#ap-shg)" />
           </g>
         </svg>
       </div>

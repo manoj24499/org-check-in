@@ -13,7 +13,11 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: { default: "Trawos", template: "%s | Trawos" },
+<<<<<<< HEAD
   description: "Internal employee check-in / check-out system",
+=======
+  description: "Trawos: Track Work Status. Employee check-in, attendance and work hours.",
+>>>>>>> 9ada87acb60fb98eb32db8f044d47fd837d1c3f5
   applicationName: "Trawos",
 };
 

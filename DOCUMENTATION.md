@@ -859,7 +859,7 @@ All in `components/` (88 files as of 26 Nov). Paths below are relative to that f
 | `SignInPreloaderHost.tsx` + `AdminPreloader.tsx` / `EmployeePreloader.tsx` (+ `admin-preloader.css`, `employee-preloader.css`) | Full-screen screen after a successful sign-in (added 26 Nov). Host is in `app/layout.tsx`; turned on by `showSignInPreloader()` from `AdminSignInForm` / employee login page (`lib/signInPreloader.ts`) | min **5 s**, fade 450 ms, hard stop 30 s | If a sign-in "hangs" on this screen for 30 s, the destination page never opened — check the redirect / server log |
 | `Providers.tsx` | NextAuth SessionProvider | – | – |
 | `AuthFields.tsx`, `AuthSplit.tsx`, `AuthShell.tsx` | Form fields; split sign-in layout; card layout for forgot/reset password | – | presentational |
-| `Logo.tsx` | Z-gate logo, static/animated | – | animation keyframes in `app/globals.css` |
+| `Logo.tsx`, `logoPaths.ts` | `Wordmark` (full Trawos logo) and `Logo` (the T alone, solid at 32px and below), static/animated; the outlines | – | animation keyframes in `app/globals.css` |
 | `TrialBanner.tsx` | Trial days left (red near the end) | – | from `lib/trial` |
 | `LocationTrackerBoot.tsx` | Resumes browser location tracking after a refresh (root layout) | `lib/locationTracker` | – |
 | `ThemeInitScript.tsx` / `ThemeToggle.tsx` | Light/dark theme before first paint / toggle | – | localStorage **`admin_theme`**, `<html data-admin-theme>`, scoped to `.admin-root` |
@@ -1052,7 +1052,11 @@ Note: two migrations share timestamp `20261021000000`.
 ### 17b. Design system (`design-system/`)
 
 The **target brand**, taken from the mobile app's "Trawos Redesign" theme. Start with `design-system/BRAND.md`.
+<<<<<<< HEAD
 - Files: `BRAND.md` (rules), `tokens.json` / `tokens.css` (`--trawos-*`) / `tokens.ts`, `logo.svg` (the "Z-gate" mark), `components/reference.html` (open in a browser for a live visual sheet).
+=======
+- Files: `BRAND.md` (rules), `tokens.json` / `tokens.css` (`--trawos-*`) / `tokens.ts`, `logo.svg` (the T), `wordmark.svg` (the full logo), `components/reference.html` (open in a browser for a live visual sheet).
+>>>>>>> 9ada87acb60fb98eb32db8f044d47fd837d1c3f5
 - Key rules: brand orange `#ef6c00`; background `#FBF9F7`; **primary buttons are outlined, never filled**; solid fill only on dark "presence" panels; semantic colours always with a 10 % tint background; Inter font; spacing 4/8/16/24/32/48; radius 8 default (12/16 larger, 14 for sheets/dialogs, 999 pills); min tap height 50 px.
 - ⚠ **Known inconsistency:** the web admin/kiosk (`app/globals.css`) still uses an older palette ("Nocturne": `#e8eaf2` background, `#f06400` orange). Use the tokens in `design-system/` for new UI, not `globals.css`.
 

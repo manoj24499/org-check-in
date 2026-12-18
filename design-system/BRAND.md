@@ -17,6 +17,7 @@ reconciling the web app as a separate, explicit task.
 ## Identity
 
 - **Name:** Trawos
+<<<<<<< HEAD
 - **Mark:** the "Z-gate" — a top bar, a bottom bar, and an orange diagonal
   stroke connecting them (see [logo.svg](logo.svg)). The bars render in
   `textPrimary`/`currentColor` (adapts to light/dark), the diagonal is
@@ -24,6 +25,21 @@ reconciling the web app as a separate, explicit task.
 - **Animated build-in** (web only, `components/Logo.tsx` + `app/globals.css`):
   top bar slides in from the left, the diagonal wipes into view top-to-bottom,
   the bottom bar slides in from the right — ~1.1s, plays once, holds its
+=======
+- **Logo:** the word "Trawos" ([wordmark.svg](wordmark.svg)). The T is two
+  pairs of parallel tracks meeting in one stem; the "o" is a circle split in
+  two, its right half orange and shifted down. It replaced the "Slant T" on
+  17 Dec 2026. The dark parts render in `textPrimary`/`currentColor` (adapts to
+  light/dark); the right track and right half of the "o" are always the brand
+  orange.
+- **Mark:** the T on its own ([logo.svg](logo.svg)), for app icons and small
+  spaces. At 32px and below each pair of lines merges into one solid line.
+  Never put the mark, or the typed word "Trawos", beside the full logo.
+- **Master files:** `../trawos-logo/` (SVG, PNG, favicon). Change those first.
+- **Animated build-in** (`components/Logo.tsx` + `app/globals.css`):
+  the left track draws top to bottom, then the right — under a second, plays
+  once, holds its
+>>>>>>> 9ada87acb60fb98eb32db8f044d47fd837d1c3f5
   settled state. Reserved for genuine once-per-view moments (a page hero),
   never for elements that remount often (headers/nav use the static mark).
 - **Voice:** internal operational tool, not consumer-facing. Copy should be
@@ -103,7 +119,8 @@ Minimum tap target height: 50px.
 - [tokens.json](tokens.json) — raw token values, language-agnostic
 - [tokens.css](tokens.css) — CSS custom properties (`--trawos-*`) for the web app
 - [tokens.ts](tokens.ts) — TypeScript module, mirrors the mobile theme's shape
-- [logo.svg](logo.svg) — static Z-gate mark
+- [logo.svg](logo.svg) — the T on its own
+- [wordmark.svg](wordmark.svg) — the full "Trawos" logo
 - [components/reference.html](components/reference.html) — visual reference sheet: buttons, cards, badges, inputs, typography scale, color swatches, rendered from the tokens above
 
 ## Do / don't
