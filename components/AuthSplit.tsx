@@ -57,14 +57,8 @@ export default function AuthSplit({
   return (
     <main className="grid min-h-screen bg-surface-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
       <section className="flex flex-col px-6 py-8 sm:px-12 lg:px-16">
-<<<<<<< HEAD
-        <div className="flex items-center gap-2.5 text-foreground">
-          <Logo variant="static" size={28} />
-          <span className="text-lg font-medium tracking-[-0.03em]">Trawos</span>
-=======
         <div className="text-foreground">
           <Wordmark height={32} />
->>>>>>> 9ada87acb60fb98eb32db8f044d47fd837d1c3f5
         </div>
 
         <div className="mx-auto flex w-full max-w-[400px] flex-1 flex-col justify-center py-12">{children}</div>

@@ -19,16 +19,9 @@ function Tracks({ small = false, animated = false }: { small?: boolean; animated
 }
 
 /**
-<<<<<<< HEAD
- * The Trawos "Z-gate" mark: a top bar, a bottom bar, and an orange diagonal
- * stroke between them. Imported from the "Trawos Z-gate — Animated" Claude
- * Design project; see app/globals.css for the logo-top/logo-bottom/logo-wipe
- * keyframes this uses in "animated" mode.
-=======
  * The Trawos T on its own (it replaced the "Slant T" on 17 Dec 2026). At 32px
  * and below it switches to the solid small version by itself. The build-in
  * keyframes are in app/globals.css (logo-draw).
->>>>>>> 9ada87acb60fb98eb32db8f044d47fd837d1c3f5
  */
 export function Logo({
   variant = "static",

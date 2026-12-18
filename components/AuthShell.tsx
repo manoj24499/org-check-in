@@ -92,14 +92,8 @@ export default function AuthShell({ children }: { children: ReactNode }) {
       <Backdrop />
       <div className="relative z-10 w-full max-w-[440px]">
         <div className="flex flex-col rounded-lg border border-border bg-surface-2/85 p-7 shadow-[0_30px_70px_-30px_rgba(41,43,49,0.35)] backdrop-blur-xl sm:p-9">
-<<<<<<< HEAD
-          <div className="flex items-center gap-3 text-foreground">
-            <Logo variant="animated" size={32} />
-            <span className="text-xl font-medium tracking-[-0.03em]">Trawos</span>
-=======
           <div className="text-foreground">
             <Wordmark variant="animated" height={36} />
->>>>>>> 9ada87acb60fb98eb32db8f044d47fd837d1c3f5
           </div>
           {children}
         </div>

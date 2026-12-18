@@ -74,12 +74,7 @@ export default function MyPageSidebar({ name, initials, employeeCode }: { name: 
     <div className="side-wrap">
       <aside className="side" aria-label="Sidebar">
         <div className="side-brand">
-<<<<<<< HEAD
-          <Logo variant="static" size={22} className="text-foreground" />
-          <span>Trawos</span>
-=======
           <Wordmark height={28} className="text-foreground" />
->>>>>>> 9ada87acb60fb98eb32db8f044d47fd837d1c3f5
         </div>
 
         <div className="side-profile">

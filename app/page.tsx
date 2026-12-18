@@ -67,17 +67,6 @@ export default function HomePage() {
       <div className="lp-dots pointer-events-none absolute inset-0" aria-hidden />
       <div className="pointer-events-none absolute inset-y-0 left-1/2 hidden w-full max-w-[1240px] -translate-x-1/2 border-x border-[#111214]/[0.06] lg:block" aria-hidden />
 
-<<<<<<< HEAD
-      <header className="relative mx-auto flex h-14 w-full max-w-6xl shrink-0 items-center gap-2.5 px-6 sm:px-9">
-        <Logo variant="animated" size={24} className="text-foreground" />
-        <span className="text-[13px] font-semibold uppercase tracking-[0.14em] text-foreground">
-          Trawos
-        </span>
-        <span className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-2 px-3 py-1 text-[12px] text-muted">
-          <ShieldCheck className="h-3.5 w-3.5 text-primary" />
-          Internal use only
-        </span>
-=======
       {/* Header */}
       <header className="relative z-10 border-b border-[#111214]/[0.07]">
         <div className="mx-auto flex h-16 w-full max-w-[1240px] items-center px-6 sm:px-10">
@@ -87,7 +76,6 @@ export default function HomePage() {
             Internal use only
           </span>
         </div>
->>>>>>> 9ada87acb60fb98eb32db8f044d47fd837d1c3f5
       </header>
 
       {/* Hero */}
@@ -249,17 +237,11 @@ export default function HomePage() {
         </ol>
       </section>
 
-<<<<<<< HEAD
-      <p className="relative shrink-0 pb-4 text-center text-xs text-muted">
-        Trawos &middot; Employee Portal
-      </p>
-=======
       <footer className="relative z-10 border-t border-[#111214]/[0.07]">
         <p className={`${MONO} mx-auto w-full max-w-[1240px] px-6 py-6 text-center text-[11.5px] tracking-[0.04em] text-[#8a8e99] sm:px-10`}>
           Trawos &middot; Employee Portal
         </p>
       </footer>
->>>>>>> 9ada87acb60fb98eb32db8f044d47fd837d1c3f5
     </main>
   );
 }

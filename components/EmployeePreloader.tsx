@@ -15,11 +15,7 @@ export default function EmployeePreloader() {
         <div className="ep-rp" style={{ animationDelay: "0s" }} />
         <div className="ep-rp" style={{ animationDelay: "1.2s" }} />
         <div className="ep-rp" style={{ animationDelay: "2.4s" }} />
-<<<<<<< HEAD
-        <svg className="ep-lg" width="200" height="200" viewBox="16 16 72 72" fill="none" role="img" aria-label="Trawos logo">
-=======
         <svg className="ep-lg" width="200" height="200" viewBox={MARK_VIEWBOX} fill="none" role="img" aria-label="Trawos logo">
->>>>>>> 9ada87acb60fb98eb32db8f044d47fd837d1c3f5
           <defs>
             <clipPath id="ep-zc">
               <path d={TRACKS.left + TRACKS.right} />

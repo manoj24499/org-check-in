@@ -17,15 +17,6 @@ reconciling the web app as a separate, explicit task.
 ## Identity
 
 - **Name:** Trawos
-<<<<<<< HEAD
-- **Mark:** the "Z-gate" — a top bar, a bottom bar, and an orange diagonal
-  stroke connecting them (see [logo.svg](logo.svg)). The bars render in
-  `textPrimary`/`currentColor` (adapts to light/dark), the diagonal is
-  always the brand orange.
-- **Animated build-in** (web only, `components/Logo.tsx` + `app/globals.css`):
-  top bar slides in from the left, the diagonal wipes into view top-to-bottom,
-  the bottom bar slides in from the right — ~1.1s, plays once, holds its
-=======
 - **Logo:** the word "Trawos" ([wordmark.svg](wordmark.svg)). The T is two
   pairs of parallel tracks meeting in one stem; the "o" is a circle split in
   two, its right half orange and shifted down. It replaced the "Slant T" on
@@ -39,7 +30,6 @@ reconciling the web app as a separate, explicit task.
 - **Animated build-in** (`components/Logo.tsx` + `app/globals.css`):
   the left track draws top to bottom, then the right — under a second, plays
   once, holds its
->>>>>>> 9ada87acb60fb98eb32db8f044d47fd837d1c3f5
   settled state. Reserved for genuine once-per-view moments (a page hero),
   never for elements that remount often (headers/nav use the static mark).
 - **Voice:** internal operational tool, not consumer-facing. Copy should be
