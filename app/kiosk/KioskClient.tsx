@@ -400,7 +400,7 @@ export default function KioskClient({ orgSlug }: { orgSlug?: string }) {
           if (action === "CHECK_IN" || action === "RESUME") {
             // This page is for a shared kiosk, which stays behind in the office when people walk out, so it only
             // tracks a work-from-home employee on their own laptop. Everyone else is tracked from My Page (signed in
-            // on their own device) or the Inzivo app.
+            // on their own device) or the Trawos app.
             const trackedFromKiosk = !deviceToken && data.workMode === "WFH" && data.checkInMode !== "OFFICE";
             if (trackedFromKiosk) startTracking(data.id, data.trackingToken);
             setBusy(false);
@@ -1032,7 +1032,7 @@ export default function KioskClient({ orgSlug }: { orgSlug?: string }) {
               <p className="text-sm text-foreground">
                 {trackingFromKiosk
                   ? "Live location tracking has started. Please keep this tab open, keep the screen awake and keep location services enabled during your working hours. Closing this tab, or your phone locking it, will stop live location tracking."
-                  : "Your location is tracked from the Inzivo app on your phone. Keep it signed in with location enabled during your working hours."}
+                  : "Your location is tracked from the Trawos app on your phone. Keep it signed in with location enabled during your working hours."}
               </p>
             </div>
             <button

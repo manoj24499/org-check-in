@@ -1,4 +1,4 @@
-# Inzivo Check-In — Backend & Admin Web (org-check-in) — Full Documentation
+# Trawos Check-In — Backend & Admin Web (org-check-in) — Full Documentation
 
 > Purpose of this file: anyone opening this folder should know **what this project does, what it is built with,
 > how every part works, and where to look when something breaks**.
@@ -52,7 +52,7 @@
 
 ## 2. What this project is
 
-**Inzivo** — a multi-tenant employee attendance system. This one Next.js project is **both**:
+**Trawos** — a multi-tenant employee attendance system. This one Next.js project is **both**:
 
 1. **The backend API** for:
    - the **mobile app** (`../checkin-native`, Expo) — `/api/mobile/**` + `/api/kiosk/**`
@@ -820,9 +820,9 @@ webhook / `GET /api/plan-change/status` polling (`/plans/complete`, every 2.5 s)
 | `/admin/field-workers`, `/admin/location-history` | Field routes/visits/assign places; Hybrid/WFH route history |
 | `/admin/leave`, `/admin/leave-balances`, `/admin/permissions`, `/admin/overtime`, `/admin/meetings`, `/admin/manual-entries` | Requests |
 | `/admin/shifts`, `/admin/office-location`, `/admin/settings`, `/admin/notifications`, `/admin/support` | Config & inbox |
-**Browser tab titles** (since 3 Dec, `084c9d5`): `app/layout.tsx` uses the template **"%s | Inzivo"** (default "Inzivo",
-was "Employee Check-In"); every page sets `export const metadata = { title: "…" }` (e.g. "Dashboard | Inzivo",
-"My Page | Inzivo"). Client-component pages get their title from a small `layout.tsx` (`app/login/employee/layout.tsx`
+**Browser tab titles** (since 3 Dec, `084c9d5`): `app/layout.tsx` uses the template **"%s | Trawos"** (default "Trawos",
+was "Employee Check-In"); every page sets `export const metadata = { title: "…" }` (e.g. "Dashboard | Trawos",
+"My Page | Trawos"). Client-component pages get their title from a small `layout.tsx` (`app/login/employee/layout.tsx`
 "Employee sign in", `app/register/layout.tsx` "Register"). New page = add a `metadata` title too.
 
 Errors in pages: `app/error.tsx` (logs `[app/error.tsx]`; in production shows **"Reference: <digest>"** — search that digest in the server log to find the real error), `app/global-error.tsx`.
@@ -1051,8 +1051,8 @@ Note: two migrations share timestamp `20261021000000`.
 
 ### 17b. Design system (`design-system/`)
 
-The **target brand**, taken from the mobile app's "Inzivo Redesign" theme. Start with `design-system/BRAND.md`.
-- Files: `BRAND.md` (rules), `tokens.json` / `tokens.css` (`--inzivo-*`) / `tokens.ts`, `logo.svg` (the "Z-gate" mark), `components/reference.html` (open in a browser for a live visual sheet).
+The **target brand**, taken from the mobile app's "Trawos Redesign" theme. Start with `design-system/BRAND.md`.
+- Files: `BRAND.md` (rules), `tokens.json` / `tokens.css` (`--trawos-*`) / `tokens.ts`, `logo.svg` (the "Z-gate" mark), `components/reference.html` (open in a browser for a live visual sheet).
 - Key rules: brand orange `#ef6c00`; background `#FBF9F7`; **primary buttons are outlined, never filled**; solid fill only on dark "presence" panels; semantic colours always with a 10 % tint background; Inter font; spacing 4/8/16/24/32/48; radius 8 default (12/16 larger, 14 for sheets/dialogs, 999 pills); min tap height 50 px.
 - ⚠ **Known inconsistency:** the web admin/kiosk (`app/globals.css`) still uses an older palette ("Nocturne": `#e8eaf2` background, `#f06400` orange). Use the tokens in `design-system/` for new UI, not `globals.css`.
 
@@ -1081,7 +1081,7 @@ All files were opened and read. ⚠ Several contain real-looking employee names/
 
 | File | What's inside | Up to date? |
 |---|---|---|
-| `Inzivo_tech_stack.pdf` (2 pp) | Prepared for a security/performance test. Three parts: Android app, backend (admin + kiosk), face service. Backend Next.js 16.4.1, React 19.2, Prisma 7.9 + pg adapter, Postgres on Supabase (Tokyo region), NextAuth v5, Zod 4, sharp, Leaflet; jose HS256 mobile tokens 15 min / 30 days; bcrypt; cron every 5 min. Mobile RN 0.81 / Expo 54 / EAS APK. Face service FastAPI + InsightFace/ArcFace on port 8000 (fails open). Hosting: one AWS EC2 (4 vCPU / 8 GB), nginx, pm2, health check `/api/health` | **Current** — versions match `package.json` |
+| `Trawos_tech_stack.pdf` (2 pp) | Prepared for a security/performance test. Three parts: Android app, backend (admin + kiosk), face service. Backend Next.js 16.4.1, React 19.2, Prisma 7.9 + pg adapter, Postgres on Supabase (Tokyo region), NextAuth v5, Zod 4, sharp, Leaflet; jose HS256 mobile tokens 15 min / 30 days; bcrypt; cron every 5 min. Mobile RN 0.81 / Expo 54 / EAS APK. Face service FastAPI + InsightFace/ArcFace on port 8000 (fails open). Hosting: one AWS EC2 (4 vCPU / 8 GB), nginx, pm2, health check `/api/health` | **Current** — versions match `package.json` |
 | `inzivo-architecture-cost.pdf` (3 pp, USD) | System diagram, monthly cost table (**≈ USD 115–142 / month**, EC2 ≈ 80 %), cost per employee at 25/100/250/500, cost drivers, savings. Lists Supabase, MongoDB Atlas (face data), Resend, Expo push, OSM/Esri tiles | Superseded by the INR version |
 | `inzivo-architecture-cost-inr.pdf` (4 pp, INR) | Same in rupees (**≈ INR 11,160–13,770 / month**), plus a page on onboarding a new 100-employee org (+≈ INR 2,720 / month) and optional upgrades | Current cost reference |
 | `inzivo-architecture-diagrams.pdf` (5 pp) | System overview; Office/WFH/Field rules matrix; check-in flow; ping/geofence/auto-pause flow; field tracking pipeline (10 s GPS, 200 m place merge, 5-min gap rule, odometer accuracy) | ⚠ **Outdated:** no HYBRID mode (added 10 Nov 2026) |
@@ -1091,12 +1091,12 @@ All files were opened and read. ⚠ Several contain real-looking employee names/
 | `inzivo-project-portfolio.pdf` (28 pp, Oct 2026) | Full sales/portfolio deck: business case, product figures (98 endpoints, 12 admin screens, 15 app screens, 31 tables), features, architecture, security, GPS accuracy test, roadmap | ⚠ Says "AWS Mumbai / PostgreSQL 17" while the tech-stack doc says Supabase Tokyo. Superseded by v2 |
 | `inzivo-project-portfolio-v2.pdf` (10 pp) | Condensed deck + roadmap page | ⚠ **Claims more than the code has:** says payment gateway, verified email domain and a "live-face check" are delivered — the code has only the fake billing adapter (`lib/billing/adapters/fake.ts`) and no liveness check |
 | `attendance_EMP111-EMP142_last7days.pdf` (1 p) | 7-day attendance grid 11–17 Nov 2026 for 31 employees: code, name, mode (OFC/HYB/WFH), daily in/out with late / auto / next-day flags, In / Not in / No out counts | Current sample of the attendance export |
-| `inzivo-competitor-analysis.xlsx` (5 sheets) | At a Glance (vs Keka, greytHR, Zoho People, Truein, Connecteam, Hubstaff); Prices (₹); What to Improve (priority list); Competitor Details; Inzivo Feature Lists | Business doc |
+| `inzivo-competitor-analysis.xlsx` (5 sheets) | At a Glance (vs Keka, greytHR, Zoho People, Truein, Connecteam, Hubstaff); Prices (₹); What to Improve (priority list); Competitor Details; Trawos Feature Lists | Business doc |
 | `field-tracking-accuracy-data-usage.xlsx` (4 sheets, 7 Oct 2026) | Summary (data use per GPS interval, e.g. 10 s ≈ 0.60 MB/day); Accuracy records (odometer vs GPS distance, one 135 km trip 98.4 % accurate); Interval simulation (15–300 s); Data usage findings (recommends 15 s) | Useful background for § 10.2 tuning |
 | `bulk-add-employees.csv` | Header `Name,Email,WorkMode,HomeLatitude,HomeLongitude,HomeRadius`; 11 OFFICE rows. Use as a template for the admin bulk import (`employees/bulk`, ≤ 50 rows) | Template |
 | `app-screens/*.png` (8) | Login, dashboard, check-in, places, navigation, requests, history, profile. `_illustrative.txt` says they are **drawn designs, not real screenshots** | Design mock-ups |
 
-**Which to trust:** for facts, trust the code and this document first, then `Inzivo_tech_stack.pdf` and the INR cost PDF.
+**Which to trust:** for facts, trust the code and this document first, then `Trawos_tech_stack.pdf` and the INR cost PDF.
 The diagrams, feature overview and portfolio decks are older snapshots and may describe things differently.
 
 ---

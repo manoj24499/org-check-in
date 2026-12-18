@@ -1,7 +1,7 @@
-# Inzivo brand & design system
+# Trawos brand & design system
 
-This is the canonical design system for **Inzivo**, the employee check-in /
-attendance platform. It's sourced directly from the shipped "Inzivo
+This is the canonical design system for **Trawos**, the employee check-in /
+attendance platform. It's sourced directly from the shipped "Trawos
 Redesign" mobile theme (`Native/checkin-app/src/theme/`), the design system
 with the most deliberate, documented decisions behind it.
 
@@ -16,7 +16,7 @@ reconciling the web app as a separate, explicit task.
 
 ## Identity
 
-- **Name:** Inzivo
+- **Name:** Trawos
 - **Mark:** the "Z-gate" — a top bar, a bottom bar, and an orange diagonal
   stroke connecting them (see [logo.svg](logo.svg)). The bars render in
   `textPrimary`/`currentColor` (adapts to light/dark), the diagonal is
@@ -101,7 +101,7 @@ Minimum tap target height: 50px.
 ## Files in this folder
 
 - [tokens.json](tokens.json) — raw token values, language-agnostic
-- [tokens.css](tokens.css) — CSS custom properties (`--inzivo-*`) for the web app
+- [tokens.css](tokens.css) — CSS custom properties (`--trawos-*`) for the web app
 - [tokens.ts](tokens.ts) — TypeScript module, mirrors the mobile theme's shape
 - [logo.svg](logo.svg) — static Z-gate mark
 - [components/reference.html](components/reference.html) — visual reference sheet: buttons, cards, badges, inputs, typography scale, color swatches, rendered from the tokens above

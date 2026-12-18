@@ -63,7 +63,7 @@ body {
   );
 }
 
-/* — Inzivo logo build-in — one-shot (not a loop): top bar slides in from the
+/* — Trawos logo build-in — one-shot (not a loop): top bar slides in from the
    left, the diagonal wipes into view top-to-bottom, the bottom bar slides in
    from the right. Retimed from the source design's 3.2s demo loop down to
    ~1.1s ("roughly one second of build" per the design's own copy) and

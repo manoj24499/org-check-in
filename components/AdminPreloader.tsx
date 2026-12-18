@@ -13,7 +13,7 @@ export default function AdminPreloader() {
         <div className="ap-rp" style={{ animationDelay: "0s" }} />
         <div className="ap-rp" style={{ animationDelay: "1.2s" }} />
         <div className="ap-rp" style={{ animationDelay: "2.4s" }} />
-        <svg className="ap-lg" width="200" height="200" viewBox="16 16 72 72" fill="none" role="img" aria-label="Inzivo logo">
+        <svg className="ap-lg" width="200" height="200" viewBox="16 16 72 72" fill="none" role="img" aria-label="Trawos logo">
           <defs>
             <clipPath id="ap-zc">
               <rect x="16" y="16" width="72" height="72" />

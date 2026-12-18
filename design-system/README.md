@@ -1,6 +1,6 @@
 # design-system/
 
-The Inzivo brand & design system, sourced from the shipped "Inzivo Redesign"
+The Trawos brand & design system, sourced from the shipped "Trawos Redesign"
 mobile theme. Start with [BRAND.md](BRAND.md).
 
 - [BRAND.md](BRAND.md) — brand guidelines: identity, color, typography, spacing, radius, button rules, do/don't

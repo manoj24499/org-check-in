@@ -94,7 +94,7 @@ export default function AuthShell({ children }: { children: ReactNode }) {
         <div className="flex flex-col rounded-lg border border-border bg-surface-2/85 p-7 shadow-[0_30px_70px_-30px_rgba(41,43,49,0.35)] backdrop-blur-xl sm:p-9">
           <div className="flex items-center gap-3 text-foreground">
             <Logo variant="animated" size={32} />
-            <span className="text-xl font-medium tracking-[-0.03em]">Inzivo</span>
+            <span className="text-xl font-medium tracking-[-0.03em]">Trawos</span>
           </div>
           {children}
         </div>

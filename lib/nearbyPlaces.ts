@@ -4,7 +4,7 @@
 // usage policy asks.
 
 const OVERPASS_URLS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
-const USER_AGENT = "InzivoCheckin-AdminPanel/1.0";
+const USER_AGENT = "TrawosCheckin-AdminPanel/1.0";
 const MIN_REQUEST_INTERVAL_MS = 1500;
 const CACHE_TTL_MS = 12 * 3600 * 1000;
 const MAX_CACHE_ENTRIES = 300;

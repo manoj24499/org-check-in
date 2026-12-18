@@ -169,6 +169,7 @@ model Organization {
   planChangeCheckouts     PlanChangeCheckout[]
   kioskDevices            KioskDevice[]
   crmAccounts             CrmAccount[]
+  crmContacts             CrmContact[]
   crmCounters             CrmCounter[]
   crmAuditLogs            CrmAuditLog[]
 }
@@ -580,6 +581,7 @@ model User {
   // Replaces the old bare @unique on employeeCode — see that field's own
   // comment.
   crmAccountsOwned CrmAccount[] @relation("CrmAccountOwner")
+  crmContactsOwned CrmContact[] @relation("CrmContactOwner")
 
   @@unique([organizationId, employeeCode])
   @@index([role])
@@ -1599,9 +1601,41 @@ model CrmAccount {
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
 
+  contacts       CrmContact[]
+
   @@unique([organizationId, accountNumber])
   @@index([organizationId, archivedAt, name])
   @@index([organizationId, ownerId])
+}
+
+// A person at a customer company (or standalone). Leads, opportunities and cases (later modules) will point at this.
+model CrmContact {
+  id             String          @id @default(cuid())
+  organizationId String
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  contactNumber  String
+  name           String
+  designation    String?
+  email          String?
+  phone          String?
+  status         CrmRecordStatus @default(ACTIVE)
+  // The company this person works for. Accounts are archived, never deleted; if one ever is, the contact is kept.
+  accountId      String?
+  account        CrmAccount?     @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  // At most one primary contact per account (enforced when saving).
+  isPrimary      Boolean         @default(false)
+  ownerId        String?
+  owner          User?           @relation("CrmContactOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  createdByName  String?
+  updatedByName  String?
+  archivedAt     DateTime?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@unique([organizationId, contactNumber])
+  @@index([organizationId, archivedAt, name])
+  @@index([organizationId, ownerId])
+  @@index([accountId])
 }
 
 // Who changed what on a CRM record. Not tied to the record by a foreign key on purpose: the history outlives it.

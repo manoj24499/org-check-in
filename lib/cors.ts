@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 /**
- * The Inzivo marketing site (a separate app/domain — see D:\projects\
+ * The Trawos marketing site (a separate app/domain — see D:\projects\
  * inzivo-website) now owns the entire "pick a plan, register, pay" journey;
  * this app is only ever reached directly for the final admin login. That
  * means the browser calls a handful of this app's public JSON endpoints

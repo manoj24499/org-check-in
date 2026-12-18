@@ -44,7 +44,7 @@ async function handle(req: NextRequest) {
     await sendPushNotification(
       w.userId,
       "Location sharing has stopped",
-      "Tap to open Inzivo and resume it. If it keeps stopping, set location to “Allow all the time” and turn battery saving off for the app.",
+      "Tap to open Trawos and resume it. If it keeps stopping, set location to “Allow all the time” and turn battery saving off for the app.",
       { type: "tracking_stopped" },
     );
     await prisma.attendance.update({ where: { id: w.attendanceId }, data: { trackingAlertSentAt: now } });

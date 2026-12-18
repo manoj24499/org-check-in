@@ -150,7 +150,7 @@ export default async function PlansPage({
         <h1 className="mt-2 text-[32px] font-bold leading-[1.1] tracking-[-0.035em] text-foreground sm:text-[38px]">
           Let&apos;s get your team set up
         </h1>
-        <p className="mt-2.5 text-[15px] text-muted">Have you used Inzivo before? Pick what fits you best.</p>
+        <p className="mt-2.5 text-[15px] text-muted">Have you used Trawos before? Pick what fits you best.</p>
       </div>
 
       <div className="mt-7 grid grid-cols-1 gap-[18px] md:grid-cols-2">

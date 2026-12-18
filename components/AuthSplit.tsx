@@ -10,7 +10,7 @@ export type AuthPanel = {
 };
 
 export const ATTENDANCE_PANEL: AuthPanel = {
-  eyebrow: "Inzivo",
+  eyebrow: "Trawos",
   title: (
     <>
       Attendance that <span className="text-primary">proves itself.</span>
@@ -59,7 +59,7 @@ export default function AuthSplit({
       <section className="flex flex-col px-6 py-8 sm:px-12 lg:px-16">
         <div className="flex items-center gap-2.5 text-foreground">
           <Logo variant="static" size={28} />
-          <span className="text-lg font-medium tracking-[-0.03em]">Inzivo</span>
+          <span className="text-lg font-medium tracking-[-0.03em]">Trawos</span>
         </div>
 
         <div className="mx-auto flex w-full max-w-[400px] flex-1 flex-col justify-center py-12">{children}</div>

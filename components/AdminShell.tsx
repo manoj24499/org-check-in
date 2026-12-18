@@ -7,6 +7,7 @@ import { signOut } from "next-auth/react";
 import {
   Bell,
   Building2,
+  Contact,
   CalendarCheck,
   CalendarClock,
   CalendarOff,
@@ -40,7 +41,10 @@ type Group = { title: string; items: Item[] };
 // Shown only for organizations that have CRM switched on (see Organization.crmEnabled).
 const CRM_GROUP: Group = {
   title: "CRM",
-  items: [{ href: "/admin/crm/accounts", label: "Accounts", icon: Building2 }],
+  items: [
+    { href: "/admin/crm/accounts", label: "Accounts", icon: Building2 },
+    { href: "/admin/crm/contacts", label: "Contacts", icon: Contact },
+  ],
 };
 
 const GROUPS: Group[] = [
@@ -339,7 +343,7 @@ export default function AdminShell({
       <div className={`flex items-center gap-2.5 ${rail ? "pl-6" : ""}`}>
         <Logo variant="static" size={24} className="shrink-0 text-foreground" />
         <div className={`min-w-0 leading-tight ${fadeClass(rail)}`}>
-          <p className="text-[15px] font-medium tracking-[-0.02em] text-foreground">Inzivo</p>
+          <p className="text-[15px] font-medium tracking-[-0.02em] text-foreground">Trawos</p>
           <p className="truncate text-[11.5px] text-muted-2">{orgName ?? "Admin console"}</p>
         </div>
       </div>

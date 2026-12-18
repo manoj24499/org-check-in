@@ -133,7 +133,7 @@ async function handlePost(req: NextRequest) {
       ref: checkout.publicRef,
       amountPaise: quote.amountPaise,
       currency: quote.currency,
-      description: `Inzivo ${quote.planId} plan — ${quote.seats} seats (${quote.billingCycle})`,
+      description: `Trawos ${quote.planId} plan — ${quote.seats} seats (${quote.billingCycle})`,
       customer: { name: adminName, email: adminEmail },
       successUrl: `${MARKETING_SITE_URL}/signup/complete?ref=${checkout.publicRef}`,
       cancelUrl: `${MARKETING_SITE_URL}/signup/complete?ref=${checkout.publicRef}&cancelled=1`,

@@ -16,8 +16,8 @@ interface LogoProps {
 }
 
 /**
- * The Inzivo "Z-gate" mark: a top bar, a bottom bar, and an orange diagonal
- * stroke between them. Imported from the "Inzivo Z-gate — Animated" Claude
+ * The Trawos "Z-gate" mark: a top bar, a bottom bar, and an orange diagonal
+ * stroke between them. Imported from the "Trawos Z-gate — Animated" Claude
  * Design project; see app/globals.css for the logo-top/logo-bottom/logo-wipe
  * keyframes this uses in "animated" mode.
  */
@@ -33,7 +33,7 @@ export function Logo({ variant = "static", size = 24, className }: LogoProps) {
       fill="none"
       className={className}
       role="img"
-      aria-label="Inzivo"
+      aria-label="Trawos"
     >
       {animated && (
         <defs>

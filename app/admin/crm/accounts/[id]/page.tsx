@@ -5,7 +5,9 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Card, IconChip, Page, Pill, SectionTitle } from "@/components/admin/ui";
 import AccountDetailActions from "@/components/crm/AccountDetailActions";
+import AddContactButton from "@/components/crm/AddContactButton";
 import { listOwnerChoices, toAccountRow, accountSelect } from "@/lib/crm/accounts";
+import { listAccountChoices } from "@/lib/crm/contacts";
 
 export const metadata = { title: "Account" };
 export const dynamic = "force-dynamic";
@@ -45,7 +47,7 @@ export default async function AccountDetailPage({ params }: { params: Promise<{ 
   if (!org?.crmEnabled) notFound();
 
   const { id } = await params;
-  const [account, history, owners] = await Promise.all([
+  const [account, history, owners, contacts, accountChoices] = await Promise.all([
     prisma.crmAccount.findFirst({ where: { id, organizationId }, select: accountSelect }),
     prisma.crmAuditLog.findMany({
       where: { organizationId, entity: "account", recordId: id },
@@ -54,6 +56,13 @@ export default async function AccountDetailPage({ params }: { params: Promise<{ 
       select: { id: true, action: true, actorName: true, changes: true, createdAt: true },
     }),
     listOwnerChoices(organizationId),
+    prisma.crmContact.findMany({
+      where: { organizationId, accountId: id, archivedAt: null },
+      orderBy: [{ isPrimary: "desc" }, { name: "asc" }],
+      take: 50,
+      select: { id: true, contactNumber: true, name: true, designation: true, email: true, phone: true, isPrimary: true },
+    }),
+    listAccountChoices(organizationId),
   ]);
   if (!account) notFound();
   const row = toAccountRow(account);
@@ -113,6 +122,29 @@ export default async function AccountDetailPage({ params }: { params: Promise<{ 
               <li key={h.id} className="px-5 py-3 text-sm text-slate-700">
                 <span className="font-medium text-slate-900">{h.actorName}</span> {describe(h.action, h.changes)}
                 <span className="mt-0.5 block text-[12px] text-slate-400">{h.createdAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+
+        <Card className="lg:col-span-2">
+          <SectionTitle
+            title="Contacts"
+            hint="People at this account"
+            right={row.archived ? undefined : <AddContactButton accountId={row.id} owners={owners} accounts={accountChoices} />}
+          />
+          <ul className="divide-y divide-slate-100 border-t border-slate-100">
+            {contacts.length === 0 && <li className="px-5 py-6 text-sm text-slate-500">No contacts yet.</li>}
+            {contacts.map((c) => (
+              <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm">
+                <div className="min-w-0">
+                  <Link href={`/admin/crm/contacts/${c.id}`} className="font-medium text-slate-900 hover:text-orange-700 hover:underline">
+                    {c.name}
+                  </Link>
+                  {c.isPrimary && <span className="ml-2 align-middle"><Pill tone="indigo">Primary</Pill></span>}
+                  <span className="block text-[12px] text-slate-500">{[c.designation, c.email, c.phone].filter(Boolean).join(" · ") || c.contactNumber}</span>
+                </div>
+                <span className="font-mono text-[12px] text-slate-400">{c.contactNumber}</span>
               </li>
             ))}
           </ul>

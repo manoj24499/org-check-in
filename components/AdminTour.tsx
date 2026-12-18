@@ -135,7 +135,7 @@ const STEPS: Step[] = [
     icon: Settings,
     eyebrow: "Workspace",
     title: "Settings: tune your workspace",
-    body: "Everything that shapes how Inzivo behaves for your company.",
+    body: "Everything that shapes how Trawos behaves for your company.",
     points: [
       "Leave quotas, lateness threshold and reimbursement rate",
       "Your org code, plan and seats",

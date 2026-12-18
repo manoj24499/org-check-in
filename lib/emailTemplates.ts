@@ -154,7 +154,7 @@ function renderHtml(l: Layout): string {
 
         <!-- Hero artwork -->
         <tr><td bgcolor="${INK}" style="background-color:${INK};font-size:0;line-height:0;">
-          <img src="cid:${esc(l.hero)}" width="600" height="300" alt="Inzivo - Attendance that proves itself" style="display:block;width:100%;max-width:600px;height:auto;border:0;outline:none;font-family:${FONT};font-size:18px;font-weight:700;color:#ffffff;">
+          <img src="cid:${esc(l.hero)}" width="600" height="300" alt="Trawos - Attendance that proves itself" style="display:block;width:100%;max-width:600px;height:auto;border:0;outline:none;font-family:${FONT};font-size:18px;font-weight:700;color:#ffffff;">
         </td></tr>
 
         <!-- Hero copy -->
@@ -197,7 +197,7 @@ function renderHtml(l: Layout): string {
         <!-- Footer band -->
         <tr><td class="px" bgcolor="${INK}" style="background-color:${INK};padding:26px 40px;font-family:${FONT};font-size:12px;line-height:19px;color:#9a9eb0;">
           <p style="margin:0 0 12px;">${esc(l.reason)}</p>
-          <p style="margin:0;"><strong style="color:#ffffff;">Inzivo</strong> &middot; Attendance that proves itself.<br><span style="color:#6f7385;">Built by Qube Space &middot; Made in India</span></p>
+          <p style="margin:0;"><strong style="color:#ffffff;">Trawos</strong> &middot; Attendance that proves itself.<br><span style="color:#6f7385;">Built by Qube Space &middot; Made in India</span></p>
         </td></tr>
 
       </table>
@@ -228,7 +228,7 @@ function renderText(l: Layout): string {
     "",
     "--",
     l.reason,
-    "Inzivo - Attendance that proves itself. Built by Qube Space, made in India.",
+    "Trawos - Attendance that proves itself. Built by Qube Space, made in India.",
   ];
   return lines.join("\n");
 }
@@ -264,7 +264,7 @@ export function activationEmail(opts: {
   const subtitle = [opts.plan ? `${titleCase(opts.plan)} plan` : null, "Admin account pending"].filter(Boolean).join(" · ");
 
   return build({
-    subject: org ? `Activate your ${org} workspace` : "Activate your Inzivo account",
+    subject: org ? `Activate your ${org} workspace` : "Activate your Trawos account",
     preheader: "One last step: choose a password to open your admin dashboard.",
     hero: "hero-activation",
     eyebrow: "Payment confirmed",
@@ -272,7 +272,7 @@ export function activationEmail(opts: {
     lede: "Set your password and your team can start checking in today.",
     greeting: name ? `Hi ${name},` : undefined,
     paragraphs: [
-      "Thanks for choosing Inzivo. Your workspace has been created and your admin account is waiting for you.",
+      "Thanks for choosing Trawos. Your workspace has been created and your admin account is waiting for you.",
       "Choose a password to activate it and open your dashboard.",
     ],
     cta: { label: "Activate my account", url: opts.link },
@@ -284,7 +284,7 @@ export function activationEmail(opts: {
     ],
     callout: `This link expires in ${opts.hours} hours and can only be used once.`,
     reason:
-      "You're receiving this because this email address was used to create an Inzivo workspace. If that wasn't you, you can safely ignore this email.",
+      "You're receiving this because this email address was used to create an Trawos workspace. If that wasn't you, you can safely ignore this email.",
   });
 }
 
@@ -303,7 +303,7 @@ export function trialActivationEmail(opts: {
   const org = opts.orgName?.trim();
   const name = firstName(opts.adminName);
   return build({
-    subject: org ? `Activate your ${org} free trial` : "Activate your Inzivo free trial",
+    subject: org ? `Activate your ${org} free trial` : "Activate your Trawos free trial",
     preheader: `Your ${opts.trialDays}-day free trial starts when you activate: choose a password to begin.`,
     hero: "hero-activation",
     eyebrow: "Free trial",
@@ -311,7 +311,7 @@ export function trialActivationEmail(opts: {
     lede: `Activate your account to start your ${opts.trialDays}-day free trial.`,
     greeting: name ? `Hi ${name},` : undefined,
     paragraphs: [
-      `Thanks for registering with Inzivo. Your free trial lasts ${opts.trialDays} days and starts the moment you activate your account.`,
+      `Thanks for registering with Trawos. Your free trial lasts ${opts.trialDays} days and starts the moment you activate your account.`,
       `During the trial you can add up to ${opts.employeeLimit} employees and try everything: check-ins, shifts, leave and the live dashboard. We'll email you 2 days before it ends. To keep going after that, choose a plan; if you don't, the account is paused when the ${opts.trialDays} days are over.`,
     ],
     cta: { label: "Activate my account", url: opts.link },
@@ -332,7 +332,7 @@ export function trialActivationEmail(opts: {
     ],
     callout: `This link expires in ${opts.hours} hours and can only be used once.`,
     reason:
-      "You're receiving this because this email address was used to register an Inzivo organization. If that wasn't you, you can safely ignore this email.",
+      "You're receiving this because this email address was used to register an Trawos organization. If that wasn't you, you can safely ignore this email.",
   });
 }
 
@@ -348,7 +348,7 @@ export function trialReminderEmail(opts: {
   const name = firstName(opts.adminName);
   const days = `${opts.daysLeft} day${opts.daysLeft === 1 ? "" : "s"}`;
   return build({
-    subject: `Your Inzivo trial ends in ${days}`,
+    subject: `Your Trawos trial ends in ${days}`,
     preheader: `Choose a plan before ${dateIST(opts.endsAt)} to keep ${org ?? "your workspace"} running.`,
     hero: "hero-activation",
     eyebrow: "Trial ending soon",
@@ -361,7 +361,7 @@ export function trialReminderEmail(opts: {
     ],
     cta: { label: "Choose a plan", url: opts.plansUrl },
     callout: `Trial ends ${dateIST(opts.endsAt)}.`,
-    reason: "You're receiving this because you are the admin of an Inzivo free trial.",
+    reason: "You're receiving this because you are the admin of an Trawos free trial.",
   });
 }
 
@@ -370,7 +370,7 @@ export function trialEndedEmail(opts: { orgName?: string; adminName?: string; pl
   const org = opts.orgName?.trim();
   const name = firstName(opts.adminName);
   return build({
-    subject: `Your Inzivo free trial has ended`,
+    subject: `Your Trawos free trial has ended`,
     preheader: "Your account is paused. Choose a plan to switch it back on.",
     hero: "hero-activation",
     eyebrow: "Trial ended",
@@ -383,14 +383,14 @@ export function trialEndedEmail(opts: { orgName?: string; adminName?: string; pl
     ],
     cta: { label: "Choose a plan", url: opts.plansUrl },
     callout: "Nothing is lost while the account is paused.",
-    reason: "You're receiving this because you are the admin of an Inzivo free trial.",
+    reason: "You're receiving this because you are the admin of an Trawos free trial.",
   });
 }
 
 export function passwordResetEmail(opts: { link: string; minutes: number; name?: string }): EmailContent {
   const name = firstName(opts.name);
   return build({
-    subject: "Reset your Inzivo password",
+    subject: "Reset your Trawos password",
     preheader: "Use this link to choose a new password. It expires soon.",
     hero: "hero-reset",
     eyebrow: "Account recovery",
@@ -398,7 +398,7 @@ export function passwordResetEmail(opts: { link: string; minutes: number; name?:
     lede: "Choose a new one and you're straight back in.",
     greeting: name ? `Hi ${name},` : undefined,
     paragraphs: [
-      "We received a request to reset the password for your Inzivo admin account.",
+      "We received a request to reset the password for your Trawos admin account.",
       "Use the button below to choose a new password.",
     ],
     cta: { label: "Choose a new password", url: opts.link },

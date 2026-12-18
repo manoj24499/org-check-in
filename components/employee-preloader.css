@@ -1,4 +1,4 @@
-/* Employee preloader ("Signing you in"): the Inzivo Z-gate builds itself while the portal opens. */
+/* Employee preloader ("Signing you in"): the Trawos Z-gate builds itself while the portal opens. */
 @keyframes ep-top { 0% { transform: translateX(-120%); } 22%, 84% { transform: translateX(0); opacity: 1; } 94%, 100% { transform: translateX(0); opacity: 0; } }
 @keyframes ep-bot { 0%, 8% { transform: translateX(120%); } 30%, 84% { transform: translateX(0); opacity: 1; } 94%, 100% { transform: translateX(0); opacity: 0; } }
 @keyframes ep-diag { 0%, 22% { clip-path: inset(0 0 100% 0); opacity: 1; } 52%, 84% { clip-path: inset(0 0 0 0); opacity: 1; } 94%, 100% { clip-path: inset(0 0 0 0); opacity: 0; } }

@@ -4,7 +4,7 @@ import { EMAIL_IMAGES } from "@/lib/emailAssets";
 /**
  * Transactional email via Resend's REST API (no SDK dependency).
  *
- * Env: RESEND_API_KEY, EMAIL_FROM (e.g. "Inzivo <no-reply@yourdomain.com>" —
+ * Env: RESEND_API_KEY, EMAIL_FROM (e.g. "Trawos <no-reply@yourdomain.com>" —
  * the domain must be verified in Resend; for quick tests Resend allows
  * "onboarding@resend.dev", but only to the account owner's own address).
  *
