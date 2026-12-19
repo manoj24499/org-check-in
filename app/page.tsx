@@ -11,6 +11,7 @@ import {
   User,
 } from "lucide-react";
 import { Wordmark } from "@/components/Logo";
+import LandingSections, { NAV_TABS } from "@/components/landing/LandingSections";
 
 /* Home page (trawos.com). Visual redesign of 17 Dec 2026: the text, the two sign-in routes and the sections are the
    same as before; only the presentation changed. Server component, CSS-only motion (lp-* in app/globals.css). */
@@ -61,21 +62,43 @@ const MONO = "font-[family-name:var(--font-lp-mono)]";
 export default function HomePage() {
   return (
     <main
-      className={`${display.variable} ${mono.variable} relative flex min-h-dvh flex-col overflow-x-hidden bg-[#fbfaf8] text-[#111214]`}
+      id="top"
+      className={`${display.variable} ${mono.variable} relative flex min-h-dvh flex-col overflow-x-clip bg-[#fbfaf8] text-[#111214]`}
     >
       {/* Backdrop: page frame lines and a dot field fading out from the product picture */}
       <div className="lp-dots pointer-events-none absolute inset-0" aria-hidden />
       <div className="pointer-events-none absolute inset-y-0 left-1/2 hidden w-full max-w-[1240px] -translate-x-1/2 border-x border-[#111214]/[0.06] lg:block" aria-hidden />
 
-      {/* Header */}
-      <header className="relative z-10 border-b border-[#111214]/[0.07]">
-        <div className="mx-auto flex h-16 w-full max-w-[1240px] items-center px-6 sm:px-10">
-          <Wordmark variant="animated" height={26} className="text-[#111214]" />
-          <span className={`${MONO} ml-auto inline-flex items-center gap-2 text-[12px] tracking-[0.02em] text-[#6b6f7b]`}>
-            <ShieldCheck className="h-3.5 w-3.5 text-primary" strokeWidth={1.8} />
-            Internal use only
-          </span>
+      {/* Header: sticky, with the content tabs (they scroll to sections below, no separate pages) */}
+      <header className="sticky top-0 z-30 border-b border-[#111214]/[0.07] bg-[#fbfaf8]/85 backdrop-blur-md">
+        <div className="mx-auto flex h-16 w-full max-w-[1240px] items-center gap-6 px-6 sm:px-10">
+          <a href="#top" aria-label="Trawos home" className="shrink-0">
+            <Wordmark variant="animated" height={26} className="text-[#111214]" />
+          </a>
+          <nav className="ml-4 hidden items-center gap-1 lg:flex" aria-label="Sections">
+            {NAV_TABS.map((t) => (
+              <a key={t.href} href={t.href} className="rounded-md px-3 py-2 text-[13.5px] font-medium text-[#5d616d] transition-colors hover:text-[#111214]">
+                {t.label}
+              </a>
+            ))}
+          </nav>
+          <div className="ml-auto flex items-center gap-2">
+            <Link href="/login/employee" className="rounded-md px-3 py-2 text-[13.5px] font-medium text-[#111214] transition-colors hover:text-primary-dark">
+              Employee login
+            </Link>
+            <Link href="/login/admin" className="hidden rounded-lg bg-[#111214] px-4 py-2 text-[13.5px] font-medium text-white transition-colors hover:bg-[#2a2c33] sm:inline-flex">
+              Admin login
+            </Link>
+          </div>
         </div>
+        {/* Phones and tablets: the tabs scroll sideways under the logo row */}
+        <nav className="flex gap-1 overflow-x-auto border-t border-[#111214]/[0.05] px-4 py-1.5 [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden" aria-label="Sections">
+          {NAV_TABS.map((t) => (
+            <a key={t.href} href={t.href} className="shrink-0 rounded-md px-3 py-1.5 text-[13px] font-medium text-[#5d616d] hover:text-[#111214]">
+              {t.label}
+            </a>
+          ))}
+        </nav>
       </header>
 
       {/* Hero */}
@@ -207,7 +230,7 @@ export default function HomePage() {
       </section>
 
       {/* Steps: one connected timeline */}
-      <section className="relative z-10 border-t border-[#111214]/[0.07] bg-white/60 backdrop-blur-[2px]">
+      <section id="how-it-works" className="relative z-10 scroll-mt-20 border-t border-[#111214]/[0.07] bg-white/60 backdrop-blur-[2px]">
         <ol
           className="lp-rise relative mx-auto grid w-full max-w-[1240px] grid-cols-1 px-6 sm:px-10 md:grid-cols-3"
           style={{ animationDelay: "380ms" }}
@@ -236,6 +259,8 @@ export default function HomePage() {
           ))}
         </ol>
       </section>
+
+      <LandingSections />
 
       <footer className="relative z-10 border-t border-[#111214]/[0.07]">
         <p className={`${MONO} mx-auto w-full max-w-[1240px] px-6 py-6 text-center text-[11.5px] tracking-[0.04em] text-[#8a8e99] sm:px-10`}>

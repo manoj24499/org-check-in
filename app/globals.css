@@ -486,3 +486,6 @@ html[data-admin-theme="dark"] .admin-root input[type="month"] { color-scheme: da
   .lp-underline, .lp-spin, .lp-track { animation: none !important; }
   .lp-dot { background: var(--color-primary); border-color: var(--color-primary); }
 }
+
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
