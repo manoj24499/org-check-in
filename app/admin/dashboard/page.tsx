@@ -4,6 +4,7 @@ import { CalendarOff, Clock, UserCheck, UserPlus, Users } from "lucide-react";
 import { BTN_PRIMARY, Card, Page, PageHeader, StatCard } from "@/components/admin/ui";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { latestPingsForOrganization } from "@/lib/latestPings";
 import { findActiveCheckIn } from "@/lib/activeSession";
 import DashboardWorkspace from "@/components/DashboardWorkspace";
 import { istDateKey, startOfISTDay, todayDateOnlyIST } from "@/lib/istTime";
@@ -47,13 +48,8 @@ export default async function AdminDashboard() {
   // The rest of the page's queries, started right away so they all run at the same time
   // (every one is an independent round trip to the database; one after another they added up
   // to a noticeably slow page).
-  // Most recent location ping per employee (one query via `distinct`, rather
-  // than a per-employee lookup).
-  const latestQ = prisma.locationPing.findMany({
-    where: { user: { organizationId, role: "EMPLOYEE", active: true } },
-    orderBy: { timestamp: "desc" },
-    distinct: ["userId"],
-  });
+  // Most recent location ping per employee (see lib/latestPings.ts for why it isn't a Prisma query).
+  const latestQ = latestPingsForOrganization(organizationId);
 
   const todayDateOnly = todayDateOnlyIST();
   const leaveQ = prisma.timeOffRequest.findMany({

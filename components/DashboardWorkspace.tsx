@@ -125,16 +125,14 @@ export default function DashboardWorkspace({
     }
   }, [applyUpdate]);
 
-  // Baseline refresh every 5 seconds — this is what updates the Live
-  // Location column without a manual page refresh. (Previously paired with
-  // a Server-Sent Events push for near-instant updates in between ticks,
-  // removed: that relied on an in-memory EventEmitter shared between the
-  // request publishing a ping and the request holding the SSE connection —
-  // not a safe assumption on Vercel's serverless functions, which don't
-  // guarantee either request lands on the same instance. This poll was
-  // already the only mechanism actually guaranteed to work in production.)
+  // Baseline refresh every 30 seconds while the page is visible — this is what
+  // updates the Live Location column without a manual page refresh. A hidden
+  // tab doesn't poll (it resyncs on wake, below), so a dashboard left open
+  // doesn't keep reading the database.
   useEffect(() => {
-    const id = setInterval(fetchLatest, 5_000);
+    const id = setInterval(() => {
+      if (document.visibilityState !== "hidden") fetchLatest();
+    }, 30_000);
     return () => clearInterval(id);
   }, [fetchLatest]);
 
