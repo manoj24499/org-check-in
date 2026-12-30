@@ -65,7 +65,7 @@ export default async function EmployeeDetailPage({
           recordedOffline: true,
           offlineOutsideArea: true,
           offlineTimeVerified: true,
-          pauses: { select: { pausedAt: true, resumedAt: true, timedPermissionId: true, isBreak: true } },
+          pauses: { orderBy: { pausedAt: "asc" }, select: { id: true, pausedAt: true, resumedAt: true, timedPermissionId: true, isBreak: true } },
           // Office / Home / Transit (HYBRID) or Office / Field (FIELD) timeline —
           // empty for everyone else. Transit is excluded from worked hours.
           workSegments: {
@@ -119,6 +119,7 @@ export default async function EmployeeDetailPage({
     offlineOutsideArea: r.offlineOutsideArea,
     offlineTimeVerified: r.offlineTimeVerified,
     pauses: r.pauses.map((p) => ({
+      id: p.id,
       pausedAt: p.pausedAt.toISOString(),
       resumedAt: p.resumedAt?.toISOString() ?? null,
       reason: p.isBreak ? ("break" as const) : p.timedPermissionId ? ("permission" as const) : ("geofence" as const),

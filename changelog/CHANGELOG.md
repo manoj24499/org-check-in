@@ -595,3 +595,14 @@ Both are My Page look-and-feel only: no API, database or check-in rule changed.
   chips. The three steps are one timeline with an animated orange track (vertical on phones). New CSS: `.lp-dots`,
   `.lp-underline`, `.lp-spin`, `.lp-viewfinder`, `.lp-track` (all off under reduced motion); existing `lp-*` kept.
   Files: `app/page.tsx`, `app/globals.css`. Checked from a static render at 1366×768 and 375×812.
+
+## 2026-12-30
+
+- **"Count as worked" for wrong away time.** On the employee page's calendar, each away ("Geofence") entry under
+  Paused time has a "Count as worked" button once the day has a check-out. It shows the worked time before and after,
+  needs a reason, and removes that pause. For cases like a hybrid employee working from home while the saved home
+  location was an old address. Not for permissions or breaks. Logged as `PAUSE_COUNTED_AS_WORKED` (admin, reason, the
+  pause's times) in the same transaction, so hours never change without a record.
+  Files: new `app/api/admin/attendance/[id]/pauses/[pauseId]/route.ts` (DELETE), `components/AttendanceCalendar.tsx`,
+  `app/admin/employees/[id]/page.tsx` (sends the pause id), `lib/attendanceEvents.ts`. No migration.
+- Docs: `DOCUMENTATION.md` (admin API table).

@@ -41,7 +41,8 @@ type AttendanceRecord = {
   // request, not a detected geofence departure — see AttendancePause.
   // timedPermissionId. Falls back to "geofence" for older serialized data
   // that predates this field.
-  pauses?: { pausedAt: string; resumedAt: string | null; reason?: "geofence" | "permission" | "break" }[];
+  // `id` is only sent to the admin employee page, for "Count as worked".
+  pauses?: { id?: string; pausedAt: string; resumedAt: string | null; reason?: "geofence" | "permission" | "break" }[];
   // The CHECK_IN's work-segment timeline (FIELD: Office/Field; HYBRID:
   // Office/Transit/Home) — absent/empty for everyone else. TRANSIT time is
   // not work, so it's left out of the hours below.
@@ -196,6 +197,11 @@ export default function AttendanceCalendar({
   const [editValue, setEditValue] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
+  // "Count as worked": the away pause whose reason box is open.
+  const [countingId, setCountingId] = useState<string | null>(null);
+  const [countReason, setCountReason] = useState("");
+  const [savingCount, setSavingCount] = useState(false);
+  const [countError, setCountError] = useState<string | null>(null);
   const events = useMemo<Event[]>(
     () =>
       attendances
@@ -340,6 +346,29 @@ export default function AttendanceCalendar({
       router.refresh();
     } finally {
       setSavingEdit(false);
+    }
+  }
+
+  async function countAsWorked(checkInId: string, pauseId: string) {
+    setSavingCount(true);
+    setCountError(null);
+    try {
+      const res = await fetch(`/api/admin/attendance/${checkInId}/pauses/${pauseId}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: countReason }),
+      });
+      const data = await res.json().catch(() => ({ error: "Unexpected server response." }));
+      if (!res.ok) {
+        setCountError(data.error ?? "Something went wrong.");
+        return;
+      }
+      setCountingId(null);
+      router.refresh();
+    } catch {
+      setCountError("Could not reach the server. Try again.");
+    } finally {
+      setSavingCount(false);
     }
   }
 
@@ -798,7 +827,8 @@ export default function AttendanceCalendar({
           {(() => {
             const checkIn = (selectedList ?? []).find((e) => e.type === "CHECK_IN");
             const pauses = checkIn?.pauses ?? [];
-            if (pauses.length === 0) return null;
+            if (!checkIn || pauses.length === 0) return null;
+            const dayFinished = (selectedList ?? []).some((e) => e.type === "CHECK_OUT");
             return (
               <div className="flex flex-col gap-1.5">
                 <p className="text-xs font-medium text-secondary uppercase tracking-wide">
@@ -808,14 +838,35 @@ export default function AttendanceCalendar({
                   const pausedAt = new Date(p.pausedAt);
                   const resumedAt = p.resumedAt ? new Date(p.resumedAt) : null;
                   const reason = p.reason ?? "geofence";
+                  const pauseId = p.id;
+                  // A permission or break is never worked time, and a day still running would just pause again.
+                  const canCount = editable && pauseId && reason === "geofence" && resumedAt && dayFinished;
+                  const workedAfterMs =
+                    pauseId && countingId === pauseId
+                      ? hoursForDay(
+                          selectedList?.map((e) => (e.id === checkIn.id ? { ...e, pauses: pauses.filter((x) => x !== p) } : e)),
+                        ) * 3_600_000
+                      : 0;
                   return (
-                    <div
-                      key={i}
-                      className="flex items-center justify-between gap-3 rounded-lg bg-white border border-border px-3 py-2"
-                    >
+                    <div key={pauseId ?? i} className="rounded-lg bg-white border border-border px-3 py-2">
+                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
                       <span className="text-sm text-muted-2">
                         {formatTimeOfDay(pausedAt)} – {resumedAt ? formatTimeOfDay(resumedAt) : "still paused"}
                       </span>
+                      <span className="flex items-center gap-2">
+                      {canCount && countingId !== pauseId && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCountingId(pauseId);
+                            setCountReason("");
+                            setCountError(null);
+                          }}
+                          className="rounded-md px-2 py-1 text-xs font-semibold text-primary transition hover:bg-primary/10"
+                        >
+                          Count as worked
+                        </button>
+                      )}
                       <span
                         className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium border ${
                           reason === "permission"
@@ -827,6 +878,55 @@ export default function AttendanceCalendar({
                       >
                         {PAUSE_REASON_LABEL[reason]}
                       </span>
+                      </span>
+                    </div>
+                    {canCount && countingId === pauseId && (
+                      <form
+                        className="mt-2 flex flex-col gap-2 border-t border-border pt-2"
+                        onSubmit={(ev) => {
+                          ev.preventDefault();
+                          void countAsWorked(checkIn.id, pauseId);
+                        }}
+                      >
+                        <p className="text-xs text-muted-2">
+                          Worked time changes from {formatMinutes(selectedWorkMs)} to{" "}
+                          <span className="font-semibold text-foreground">{formatMinutes(workedAfterMs)}</span>. Your name and
+                          the reason are saved.
+                        </p>
+                        <label className="text-xs font-medium text-secondary">
+                          Reason
+                          <input
+                            type="text"
+                            required
+                            minLength={3}
+                            maxLength={500}
+                            autoFocus
+                            value={countReason}
+                            onChange={(ev) => setCountReason(ev.target.value)}
+                            placeholder="e.g. Worked from home, saved home location was old"
+                            className="mt-1 w-full rounded-md border border-border px-2 py-1.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-transparent"
+                          />
+                        </label>
+                        {countError && <p className="text-xs text-red-600">{countError}</p>}
+                        <div className="flex justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setCountingId(null)}
+                            disabled={savingCount}
+                            className="rounded-md px-3 py-1.5 text-xs font-medium text-muted transition hover:bg-surface disabled:opacity-50"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="submit"
+                            disabled={savingCount || countReason.trim().length < 3}
+                            className="rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-white transition hover:opacity-90 disabled:opacity-50"
+                          >
+                            {savingCount ? "Saving…" : "Count as worked"}
+                          </button>
+                        </div>
+                      </form>
+                    )}
                     </div>
                   );
                 })}
