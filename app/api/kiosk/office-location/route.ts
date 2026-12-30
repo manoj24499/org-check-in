@@ -15,6 +15,11 @@ export async function GET(req: NextRequest) {
   // Mobile-app callers are scoped by their bearer token (the app sends no
   // orgSlug); anonymous kiosks resolve from the slug in their URL.
   const auth = (await requireMobileUser(req)) ?? (await requireWebEmployee());
+  // An app whose login token has expired must be told so (it then renews it and asks again). Falling through to
+  // the public lookup below answered with the "default" organization's office, or none.
+  if (!auth && req.headers.get("authorization")?.startsWith("Bearer ")) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   const org = auth
     ? { id: auth.organizationId }
     : await resolveActiveOrgBySlug(req.nextUrl.searchParams.get("orgSlug") ?? "default");
